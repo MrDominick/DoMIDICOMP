@@ -1,0 +1,14 @@
+DoMIDICOMP v0.17 — Offline & Portable Edition (Windows x64)
+
+INSTALADOR: abre DoMIDICOMP_v0.17_Setup_x64.exe, elige carpeta y accesos directos.
+PORTABLE: extrae todo el ZIP a una carpeta escribible y abre DoMIDICOMP.exe.
+No se requiere Internet, Python, FFmpeg instalado en el sistema ni compilación.
+No separes DoMIDICOMP.exe de las carpetas recursos/ y runtime/.
+En portable, el tema se guarda en config/preferences.json junto al programa.
+En la edición instalada, se conserva la ubicación de preferencias de versiones anteriores.
+Los proyectos .mcp y archivos MIDI anteriores son compatibles. Las SoundFonts externas
+siguen usando sus rutas originales; copia y reasigna las SF2 externas si cambias de PC.
+El banco GM incluido permite exportar sin elegir una SF2. Las pistas GM de reproducción
+utilizan el dispositivo MIDI de Windows, que puede sonar diferente al audio exportado.
+Si falta algún archivo, reinstala o extrae de nuevo el paquete completo.
+Consulta Manual.md y licencias/ para más información.

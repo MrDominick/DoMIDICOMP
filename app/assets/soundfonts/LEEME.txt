@@ -1,0 +1,2 @@
+TimGM6mb.sf2: banco General MIDI sin modificar, distribuido con Debian (timgm6mb-soundfont). Copyright Tim Brechbill y David Bolton. GPL-2; ver COPYRIGHT.txt y GPL-2.txt. El archivo SF2 incluido es el banco editable original distribuido por Debian. Fuente: https://github.com/musescore/musescore-old/commit/90c33ef9d87b3f5ff92efd3b07d89eb455fb1fef
+Se utiliza solo como respaldo de exportación GM; no sustituye los bancos personalizados.

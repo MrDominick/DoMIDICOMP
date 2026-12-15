@@ -1,0 +1,16 @@
+COMPONENTES DE TERCEROS — DoMIDICOMP v0.17
+Python/Tcl/Tk y PyInstaller: licencias y avisos incluidos por sus distribuidores;
+Python: https://www.python.org/downloads/ y https://docs.python.org/3/license.html
+Tcl/Tk: https://www.tcl-lang.org/ ; PyInstaller: https://pyinstaller.org/
+FluidSynth 2.6.3 (LGPL): https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.3
+Código fuente: https://github.com/FluidSynth/fluidsynth/tree/v2.6.3
+Conservar los avisos y fuentes correspondientes de las dependencias del paquete oficial.
+FFmpeg 7.1.6 (LGPL), LAME 3.100 (LGPL): compilación de audio separada del programa.
+Fuentes exactas y script de compilación en Fuentes_FFmpeg_LAME.zip, distribuido por separado.
+https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz
+https://sourceforge.net/projects/lame/files/lame/3.100/
+TimGM6mb.sf2: GPL-2, ver COPYRIGHT.txt y GPL-2.txt; se conserva el banco original.
+Inno Setup: https://jrsoftware.org/isinfo.php
+Microsoft VC++ runtime: componentes redistribuibles según los términos de Microsoft.
+Antes de publicar a terceros, verificar y conservar todos los avisos y obligaciones de
+redistribución de las versiones exactas, incluidos los binarios y dependencias de FluidSynth.
