@@ -1,0 +1,2 @@
+# DoMIDICOMP
+MIDI composer program
