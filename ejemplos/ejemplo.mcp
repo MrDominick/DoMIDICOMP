@@ -1,0 +1,330 @@
+{
+  "format": "midi-composer-project",
+  "version": 1,
+  "bpm": 120,
+  "numerator": 4,
+  "denominator": 4,
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Piano",
+      "program": 0,
+      "channel": 0,
+      "color": "#4478d7",
+      "notes": [
+        {
+          "id": 1,
+          "start": 0,
+          "length": 240,
+          "pitch": 60,
+          "velocity": 98
+        },
+        {
+          "id": 2,
+          "start": 240,
+          "length": 240,
+          "pitch": 64,
+          "velocity": 98
+        },
+        {
+          "id": 3,
+          "start": 480,
+          "length": 240,
+          "pitch": 67,
+          "velocity": 98
+        },
+        {
+          "id": 4,
+          "start": 720,
+          "length": 480,
+          "pitch": 72,
+          "velocity": 98
+        },
+        {
+          "id": 5,
+          "start": 1200,
+          "length": 240,
+          "pitch": 71,
+          "velocity": 98
+        },
+        {
+          "id": 6,
+          "start": 1440,
+          "length": 240,
+          "pitch": 67,
+          "velocity": 98
+        },
+        {
+          "id": 7,
+          "start": 1680,
+          "length": 240,
+          "pitch": 64,
+          "velocity": 98
+        },
+        {
+          "id": 8,
+          "start": 1920,
+          "length": 480,
+          "pitch": 60,
+          "velocity": 98
+        },
+        {
+          "id": 9,
+          "start": 2400,
+          "length": 240,
+          "pitch": 62,
+          "velocity": 98
+        },
+        {
+          "id": 10,
+          "start": 2640,
+          "length": 240,
+          "pitch": 65,
+          "velocity": 98
+        },
+        {
+          "id": 11,
+          "start": 2880,
+          "length": 240,
+          "pitch": 69,
+          "velocity": 98
+        },
+        {
+          "id": 12,
+          "start": 3120,
+          "length": 480,
+          "pitch": 74,
+          "velocity": 98
+        },
+        {
+          "id": 13,
+          "start": 3600,
+          "length": 240,
+          "pitch": 72,
+          "velocity": 98
+        },
+        {
+          "id": 14,
+          "start": 3840,
+          "length": 240,
+          "pitch": 69,
+          "velocity": 98
+        },
+        {
+          "id": 15,
+          "start": 4080,
+          "length": 240,
+          "pitch": 65,
+          "velocity": 98
+        },
+        {
+          "id": 16,
+          "start": 4320,
+          "length": 480,
+          "pitch": 62,
+          "velocity": 98
+        },
+        {
+          "id": 17,
+          "start": 4800,
+          "length": 960,
+          "pitch": 60,
+          "velocity": 98
+        },
+        {
+          "id": 18,
+          "start": 5760,
+          "length": 960,
+          "pitch": 67,
+          "velocity": 98
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Bajo",
+      "program": 32,
+      "channel": 1,
+      "color": "#11a58c",
+      "notes": [
+        {
+          "id": 19,
+          "start": 0,
+          "length": 850,
+          "pitch": 36,
+          "velocity": 82
+        },
+        {
+          "id": 20,
+          "start": 960,
+          "length": 850,
+          "pitch": 43,
+          "velocity": 82
+        },
+        {
+          "id": 21,
+          "start": 1920,
+          "length": 850,
+          "pitch": 41,
+          "velocity": 82
+        },
+        {
+          "id": 22,
+          "start": 2880,
+          "length": 850,
+          "pitch": 43,
+          "velocity": 82
+        },
+        {
+          "id": 23,
+          "start": 3840,
+          "length": 850,
+          "pitch": 36,
+          "velocity": 82
+        },
+        {
+          "id": 24,
+          "start": 4800,
+          "length": 850,
+          "pitch": 43,
+          "velocity": 82
+        },
+        {
+          "id": 25,
+          "start": 5760,
+          "length": 850,
+          "pitch": 41,
+          "velocity": 82
+        },
+        {
+          "id": 26,
+          "start": 6720,
+          "length": 850,
+          "pitch": 36,
+          "velocity": 82
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Percusión",
+      "program": -1,
+      "channel": 9,
+      "color": "#a075d4",
+      "notes": [
+        {
+          "id": 27,
+          "start": 0,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 28,
+          "start": 480,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 29,
+          "start": 960,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 30,
+          "start": 1440,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 31,
+          "start": 1920,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 32,
+          "start": 2400,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 33,
+          "start": 2880,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 34,
+          "start": 3360,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 35,
+          "start": 3840,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 36,
+          "start": 4320,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 37,
+          "start": 4800,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 38,
+          "start": 5280,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 39,
+          "start": 5760,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 40,
+          "start": 6240,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        },
+        {
+          "id": 41,
+          "start": 6720,
+          "length": 120,
+          "pitch": 36,
+          "velocity": 88
+        },
+        {
+          "id": 42,
+          "start": 7200,
+          "length": 120,
+          "pitch": 38,
+          "velocity": 88
+        }
+      ]
+    }
+  ]
+}
