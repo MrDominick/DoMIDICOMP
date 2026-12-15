@@ -1,4 +1,4 @@
-﻿# Developer-only. Produces two self-contained Windows x64 packages.
+# Developer-only. Produces two self-contained Windows x64 packages.
 param([string]$Python = 'python', [string]$ISCC = '', [string]$FFmpeg = '')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -44,9 +44,22 @@ foreach ($path in @($publish,$release)) {
 }
 New-Item -ItemType Directory -Path $native,$sources -Force | Out-Null
 # The normal PyInstaller manifest is intentional: avoid the v0.8 side-by-side failure.
-Push-Location (Join-Path $root 'app')
+# PyInstaller resolves relative data/icon paths against the generated .spec directory.
+# Use absolute source paths because the .spec is written to .build, not app.
+$appDir = (Resolve-Path -LiteralPath (Join-Path $root 'app')).Path
+$assetsDir = (Resolve-Path -LiteralPath (Join-Path $appDir 'assets')).Path
+$entryPoint = Join-Path $appDir 'app.py'
+$appIcon = Join-Path $assetsDir 'pixel\app.ico'
+$gmFont = Join-Path $assetsDir 'soundfonts\TimGM6mb.sf2'
+foreach ($file in @($entryPoint, $appIcon, $gmFont)) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing required application file: $file" }
+}
+Write-Host "PyInstaller entry point: $entryPoint"
+Write-Host "PyInstaller assets: $assetsDir"
+Write-Host "PyInstaller icon: $appIcon"
+Push-Location $appDir
 try {
-    Run $Python @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed', '--name', 'DoMIDICOMP', '--contents-directory', 'recursos', '--icon', 'assets\pixel\app.ico', '--add-data', 'assets;assets', '--distpath', $publish, '--workpath', (Join-Path $work 'pyinstaller'), '--specpath', $work, 'app.py')
+    Run $Python @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed', '--name', 'DoMIDICOMP', '--contents-directory', 'recursos', '--icon', $appIcon, '--add-data', "$assetsDir;assets", '--distpath', $publish, '--workpath', (Join-Path $work 'pyinstaller'), '--specpath', $work, $entryPoint)
 } finally { Pop-Location }
 $fluidDir = Join-Path $stage 'runtime\fluidsynth\bin'
 $ffDir = Join-Path $stage 'runtime\ffmpeg\bin'
@@ -145,3 +158,4 @@ $report = [ordered]@{version='0.17'; platform='Windows x64'; installed_bytes=$ac
 $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $release 'release-report.json') -Encoding UTF8
 Get-ChildItem -LiteralPath $release -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash,$_.Name } | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ASCII
 Write-Host "Paquetes generados en $release"
+
