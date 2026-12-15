@@ -1,6 +1,6 @@
-DoMIDICOMP v0.17 — Offline & Portable Edition (Windows x64)
+DoMIDICOMP v0.18 — Offline & Portable Edition (Windows x64)
 
-INSTALADOR: abre DoMIDICOMP_v0.17_Setup_x64.exe, elige carpeta y accesos directos.
+INSTALADOR: abre DoMIDICOMP_v0.18_Setup_x64.exe, elige carpeta y accesos directos.
 PORTABLE: extrae todo el ZIP a una carpeta escribible y abre DoMIDICOMP.exe.
 No se requiere Internet, Python, FFmpeg instalado en el sistema ni compilación.
 No separes DoMIDICOMP.exe de las carpetas recursos/ y runtime/.
@@ -12,3 +12,6 @@ El banco GM incluido permite exportar sin elegir una SF2. Las pistas GM de repro
 utilizan el dispositivo MIDI de Windows, que puede sonar diferente al audio exportado.
 Si falta algún archivo, reinstala o extrae de nuevo el paquete completo.
 Consulta Manual.md y licencias/ para más información.
+
+FUENTES PIXEL ART: pulsa Aa, selecciona tus cuatro ZIP originales y reinicia.
+Son opcionales y de uso no comercial; no se incluyen en el instalador.

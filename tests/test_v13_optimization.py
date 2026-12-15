@@ -79,8 +79,8 @@ class MixerReuseTests(unittest.TestCase):
         a=self.a
         for theme in ('light','dark'):
             a.theme_name=theme;a._apply_theme(False);a.update()
-            self.assertEqual(a.moon_button.cget('image'),str(a._pixel('moon' if theme=='dark' else 'moon_inactive')))
-            self.assertEqual(a.sun_button.cget('image'),str(a._pixel('sun' if theme=='light' else 'sun_inactive')))
+            self.assertEqual(a.moon_button.cget('image'),str(a._pixel('moon' if theme=='dark' else 'moon_inactive', a._large_accessory_scale())))
+            self.assertEqual(a.sun_button.cget('image'),str(a._pixel('sun' if theme=='light' else 'sun_inactive', a._large_accessory_scale())))
             self.assertEqual(a.zoom_icon.cget('image'),str(a._pixel('zoom')))
     def test_activity_meter_updates_only_changed_cells(self):
         meter=self.m._meters[1];meter.set_levels(0,0)

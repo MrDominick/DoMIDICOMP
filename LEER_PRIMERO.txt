@@ -1,11 +1,14 @@
-DoMIDICOMP v0.17 — KIT DE COMPILACIÓN (NO ES EL INSTALADOR FINAL)
+DoMIDICOMP v0.18 — KIT DE COMPILACIÓN (NO ES EL INSTALADOR FINAL)
 
 Este ZIP contiene el proyecto actualizado y la automatización que produce:
-  DoMIDICOMP_v0.17_Setup_x64.exe
-  DoMIDICOMP_v0.17_Portable_x64.zip
+  DoMIDICOMP_v0.18_Setup_x64.exe
+  DoMIDICOMP_v0.18_Portable_x64.zip
 
 Los binarios Windows no están incluidos: este paquete se ha preparado en Linux.
 No se ha ejecutado la compilación Windows ni se han medido sus tamaños reales.
 Consulta docs/Instalacion.md para generar ambos paquetes una sola vez, usando
 GitHub Actions (recomendado) o un equipo de desarrollo Windows.
 La instalación de los paquetes generados no descarga ni compila nada.
+
+Novedad v0.18: iconos 2x, contraste y fuentes Pixel Art opcionales.
+Importa tus ZIP de fuentes con el botón Aa y reinicia. Consulta docs/Manual.md.

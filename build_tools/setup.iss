@@ -8,7 +8,7 @@
 [Setup]
 AppId={{BC759C42-CC31-45CF-972D-BC72D61E81B7}
 AppName=DoMIDICOMP
-AppVersion=0.17
+AppVersion=0.18
 AppPublisher=DoMIDICOMP
 DefaultDirName={src}\DoMIDICOMP
 DefaultGroupName=DoMIDICOMP
@@ -18,7 +18,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#ReleaseDir}
-OutputBaseFilename=DoMIDICOMP_v0.17_Setup_x64
+OutputBaseFilename=DoMIDICOMP_v0.18_Setup_x64
 SetupIconFile=..\app\assets\pixel\app.ico
 UninstallDisplayIcon={app}\DoMIDICOMP.exe
 UninstallFilesDir={app}\uninstall
@@ -27,7 +27,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=0.17.0.0
+VersionInfoVersion=0.18.0.0
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"

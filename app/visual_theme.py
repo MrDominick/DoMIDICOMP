@@ -18,7 +18,9 @@ LIGHT = {
     'volume': '#3676e4', 'pan': '#c62942', 'reverb': '#a58200',
     'delay_mix': '#218044', 'delay_feedback': '#5144cb',
     'accent': '#386fda', 'selected': '#dceaff', 'sash': '#8197b5',
-    'toolbar': '#e6ecf4', 'instrument_panel': '#ece8f4', 'instrument_button': '#e1daee',
+    'toolbar': '#e6ecf4', 'instrument_panel': '#e1eaf4', 'instrument_button': '#f1f5fa',
+    'instrument_text': '#20344e', 'instrument_selected': '#c4e7ff',
+    'instrument_edge': '#9eb4cc', 'instrument_focus': '#2468b6',
 }
 DARK = {
     'background': '#101b2d', 'panel': '#1f3047', 'heading': '#05070b',
@@ -27,14 +29,16 @@ DARK = {
     'volume': '#70a8ff', 'pan': '#ff485f', 'reverb': '#f4d84e',
     'delay_mix': '#50d36a', 'delay_feedback': '#7464ff',
     'accent': '#649aff', 'selected': '#2b4569', 'sash': '#6585ad',
-    'toolbar': '#1c2d43', 'instrument_panel': '#352f4b', 'instrument_button': '#423a59',
+    'toolbar': '#1c2d43', 'instrument_panel': '#263b54', 'instrument_button': '#a5b9d1',
+    'instrument_text': '#14283e', 'instrument_selected': '#d2efff',
+    'instrument_edge': '#637e9e', 'instrument_focus': '#40c9ff',
 }
 
 # Exact shades from v0.5 widgets; used to recolor the existing layout without
 # reconstructing it (which would interrupt editing or playback).
 DARK_MAP = {
  '#eff3f8': DARK['background'], '#e8eef7': '#18263a',
- '#e6ecf4': DARK['toolbar'], '#ece8f4': DARK['instrument_panel'],
+ '#e6ecf4': DARK['toolbar'], '#ece8f4': DARK['instrument_panel'], '#e1eaf4': DARK['instrument_panel'],
  '#e1daee': DARK['instrument_button'], '#f5f7fb': '#304563',
  '#f1e5e8': '#503443', '#dce9fa': '#2c4b72', '#f6e3e6': '#523541',
  '#e0eaf8': '#2d4c73', '#e6e0f2': '#45385f',

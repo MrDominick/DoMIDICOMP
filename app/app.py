@@ -1,4 +1,4 @@
-"""DoMIDICOMP v0.17 - custom toolbar, instrument and pixel-art icons.
+"""DoMIDICOMP v0.18 - custom toolbar, instrument and pixel-art icons.
 
 Run with: python app.py
 Requires Python 3.10+ with Tkinter; no pip packages needed.
@@ -14,6 +14,7 @@ import sys
 import time
 import threading
 import queue
+import zipfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk, colorchooser
 from pathlib import Path
@@ -30,14 +31,15 @@ from visual_theme import (LIGHT, DARK, DARK_MAP, apply_widget_tree, load_theme, 
 from music_scales import (PITCH_CLASSES, SCALE_NAMES, DISPLAY_SCALE_NAMES,
                           DISPLAY_TO_SCALE, SCALE_LABELS, allowed_pitch_classes,
                           is_pitch_in_scale, snap_pitch)
+from pixel_fonts import PixelTypography, register_local_fonts, import_fonts
 from dpi_support import (configure_windows_dpi_compatibility, calculate_window_fit,
                          get_primary_work_area, mixer_heights)
 
 BG = "#eff3f8"
 NAV = "#1a2b45"
 TRANSPORT_BG = "#e6ecf4"
-INSTRUMENT_BG = "#ece8f4"
-INSTRUMENT_BUTTON = "#e1daee"
+INSTRUMENT_BG = "#e1eaf4"
+INSTRUMENT_BUTTON = "#f1f5fa"
 TEXT = "#24364f"
 MUTED = "#718198"
 BLUE = "#386fda"
@@ -109,8 +111,10 @@ class Composer(tk.Tk):
         # Must run before Tk creates a native window.  Windows will scale the
         # complete pixel-based interface coherently at 125%, 150%, etc.
         self.dpi_mode = configure_windows_dpi_compatibility()
+        register_local_fonts()
         super().__init__()
-        self.title("DoMIDICOMP · v0.17")
+        self.typography = PixelTypography(self)
+        self.title("DoMIDICOMP · v0.18")
         self.theme_name = load_theme()
         self.configure(bg=BG)
         self.window_fit = calculate_window_fit(
@@ -250,7 +254,7 @@ class Composer(tk.Tk):
             activebackground=(DARK if self.theme_name == 'dark' else LIGHT)['accent'],
             troughcolor=(DARK if self.theme_name == 'dark' else LIGHT)['slider_track'])
         if hasattr(self, 'theme_button'):
-            self.theme_button.configure(text='TEMA CLARO' if self.theme_name == 'dark' else 'TEMA OSCURO')
+            self.theme_button.configure(text='CLARO' if self.theme_name == 'dark' else 'OSCURO')
             self._responsive_header()
         if hasattr(self, 'smart_view_check'):
             palette = DARK if self.theme_name == 'dark' else LIGHT
@@ -259,6 +263,7 @@ class Composer(tk.Tk):
                                 activebackground=palette['background'],
                                 activeforeground=palette['text'],
                                 selectcolor=palette['panel'])
+        self._refresh_preset_highlight()
         self._grid_cache_key = None
         self.redraw()
         if persist:
@@ -287,10 +292,42 @@ class Composer(tk.Tk):
                                      activeforeground='#ffffff', disabledforeground='#ffffff')
                 except tk.TclError:
                     pass
-    def _pixel(self, name):
-        if name not in self._pixel_refs:
-            self._pixel_refs[name] = tk.PhotoImage(master=self, file=str(resource_path('assets', 'pixel', name+'.png')))
-        return self._pixel_refs[name]
+    # Exact original sprites remain untouched; Tk zoom duplicates RGBA pixels.
+    _double_icons = frozenset(('new','open','save','export','undo','redo','zoom','mario','roll',
+                               'moon','moon_inactive','sun','sun_inactive','mixer'))
+
+    def _pixel(self, name, scale=None):
+        scale = (2 if name in self._double_icons else 1) if scale is None else scale
+        key = (name, scale)
+        if key not in self._pixel_refs:
+            source = tk.PhotoImage(master=self, file=str(resource_path('assets', 'pixel', name+'.png')))
+            self._pixel_refs[key] = source.zoom(scale, scale) if scale != 1 else source
+        return self._pixel_refs[key]
+
+    def _large_accessory_scale(self):
+        # The 48px source sprites are already larger than the other toolbar
+        # sprites. Use 96px on spacious windows; 48px on compact desktops.
+        return 2 if self.winfo_width() >= 1500 and self.winfo_height() >= 800 else 1
+
+    def _import_ui_fonts(self):
+        paths = filedialog.askopenfilenames(parent=self, title='Selecciona los ZIP originales de las fuentes Pixel Art',
+                    filetypes=[('Fuentes originales ZIP / TTF', ('*.zip', '*.ttf')), ('Todos los archivos', '*.*')])
+        if not paths:
+            return
+        try:
+            names = import_fonts(paths)
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            messagebox.showerror('Fuentes Pixel Art', str(exc), parent=self)
+            return
+        if names:
+            messagebox.showinfo('Fuentes Pixel Art', 'Fuentes importadas: ' + ', '.join(names) +
+                '\n\nGuarda tu proyecto y reinicia DoMIDICOMP para activarlas. Solo uso local no comercial.', parent=self)
+        else:
+            messagebox.showwarning('Fuentes Pixel Art', 'No se reconocieron las fuentes originales de la v0.18.', parent=self)
+
+    def _pixel_font(self, role, compact=False):
+        return self.typography.font(role, compact)
+
 
     def _style_pixel_controls(self):
         # Header is black in both themes. Saturated controls retain white text.
@@ -318,10 +355,10 @@ class Composer(tk.Tk):
     def _sync_theme_buttons(self):
         for button, active in ((self.moon_button, self.theme_name == 'dark'),
                                (self.sun_button, self.theme_name == 'light')):
-            button.configure(image=self._pixel(('moon' if button is self.moon_button else 'sun') + ('' if active else '_inactive')),
+            button.configure(image=self._pixel(('moon' if button is self.moon_button else 'sun') + ('' if active else '_inactive'), self._large_accessory_scale()),
                              bg='#1458c6' if active else '#354762', fg='#ffffff',
                              activebackground='#3266ad', highlightbackground='#7195c9')
-        self.theme_button.configure(text='TEMA CLARO' if self.theme_name == 'dark' else 'TEMA OSCURO',
+        self.theme_button.configure(text='CLARO' if self.theme_name == 'dark' else 'OSCURO',
                                     bg='#1458c6', fg='#ffffff', activebackground='#164b9e', activeforeground='#ffffff')
 
     def set_theme(self, theme):
@@ -351,7 +388,7 @@ class Composer(tk.Tk):
         """
         compact = self.compact_layout
         narrow = self.narrow_layout
-        header_h = 62 if compact else 68
+        header_h = 76
         transport_h = 54
         self._fixed_buttons = []
         header = tk.Frame(self, bg='#000000', height=header_h)
@@ -362,11 +399,16 @@ class Composer(tk.Tk):
         brand = tk.Frame(header, bg='#000000')
         self.brand_frame = brand
         brand.pack(side='right', padx=6)
-        self.brand_version_label = tk.Label(brand, text='v0.17', bg='#000000', fg='#b8cce3', font=('Segoe UI', 8))
+        self.brand_version_label = tk.Label(brand, text='v0.18', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
         self.brand_version_label.place(relx=1, x=-1, y=0, anchor='ne')
         self.brand_title_label = tk.Label(brand, image=self._pixel('logo_small'), bg='#000000', bd=0)
         self.brand_title_label.pack(side='top',pady=(4,0))
         self.brand_version_label.lift()
+        self.font_button = self._button(header, 'Aa', self._import_ui_fonts, bg='#284968', fg=WHITE, pad=5)
+        self.font_button.configure(font=self._pixel_font('heading', True), pady=4, highlightthickness=1)
+        self.font_button.pack(side='right', padx=4)
+        self._fixed_buttons.append((self.font_button, '#284968'))
+        ToolTip(self.font_button, 'Importar fuentes Pixel Art (ZIP originales, uso local)')
         action_specs = [
             ('Nuevo proyecto', 'new', self.new_project, '#a71920'),
             ('Abrir archivo', 'open', self.open_any, '#176c2b'),
@@ -378,7 +420,7 @@ class Composer(tk.Tk):
             image = self._pixel(icon)
             self._action_icon_refs[caption] = image
             button = self._button(header, caption, action, bg=color, fg=WHITE, pad=4)
-            button.configure(image=image, compound='left', font=('Segoe UI Semibold', 10),
+            button.configure(image=image, compound='left', font=self._pixel_font('action'),
                              padx=4, pady=1, highlightthickness=1)
             button.pack(side='left', padx=(4, 1), pady=3)
             self._header_buttons.append(button)
@@ -406,20 +448,20 @@ class Composer(tk.Tk):
         transport_left.pack(side='left', fill='y')
         self.play_btn = self._button(transport_left, 'Reproducir', self.toggle_play,
                                      primary=True, pad=9)
-        self.play_btn.configure(font=('Segoe UI Semibold', 10 if compact else 11))
+        self.play_btn.configure(font=self._pixel_font('action', compact))
         self.play_btn.configure(image=self._pixel('play'), compound='left', padx=3, pady=1, highlightthickness=1)
         self.play_btn.pack(side='left', padx=(5, 4), pady=4)
         self._fixed_buttons.append((self.play_btn, '#124e9e'))
         stop_btn = self._button(transport_left, 'Detener', self.stop_play,
                                 bg='#f1e5e8', fg='#b43b4b', pad=8)
-        stop_btn.configure(font=('Segoe UI Semibold', 10 if compact else 11))
+        stop_btn.configure(font=self._pixel_font('action', compact))
         stop_btn.configure(image=self._pixel('stop'), compound='left', padx=3, pady=1, highlightthickness=1)
         stop_btn.pack(side='left', padx=(0, 5), pady=4)
         self._fixed_buttons.append((stop_btn, '#70303d'))
         self._transport_buttons.extend((self.play_btn, stop_btn))
 
-        tk.Label(transport_left, text='♩  BPM', bg=TRANSPORT_BG, fg=TEXT,
-                 font=('Segoe UI Symbol', 13 if compact else 15)).pack(side='left', padx=(4, 5))
+        tk.Label(transport_left, text='BPM', bg=TRANSPORT_BG, fg=TEXT,
+                 font=('Segoe UI', 10)).pack(side='left', padx=(4, 5))
         spin = tk.Spinbox(transport_left, from_=20, to=300, increment=1,
                           textvariable=self.tempo_var, width=4,
                           font=('Segoe UI', 10), bd=1, relief='solid',
@@ -436,18 +478,17 @@ class Composer(tk.Tk):
         meter.pack(side='left', padx=(0, 7))
         meter.bind('<<ComboboxSelected>>', self.update_meter)
 
-        tk.Label(transport_left, text='Cuadrícula', bg=TRANSPORT_BG, fg=MUTED,
+        tk.Label(transport_left, text='Div.', bg=TRANSPORT_BG, fg=MUTED,
                  font=('Segoe UI', 9)).pack(side='left', padx=(5, 4))
         grid = ttk.Combobox(transport_left, textvariable=self.grid_choice,
                             values=['1/4', '1/8', '1/16'], state='readonly',
                             width=5, style='Composer.TCombobox')
         grid.pack(side='left', padx=(0, 7))
         grid.bind('<<ComboboxSelected>>', lambda e: self.redraw())
+        ToolTip(grid, 'División de la cuadrícula')
 
-        tk.Label(transport_left, text='Zoom', bg=TRANSPORT_BG, fg=MUTED,
-                 font=('Segoe UI', 10)).pack(side='left', padx=(5, 1))
         self.zoom_scale = tk.Scale(
-            transport_left, from_=36, to=95, orient='horizontal', length=78 if compact else 100,
+            transport_left, from_=36, to=95, orient='horizontal', length=52 if compact else 70,
             showvalue=False, variable=self.zoom_var, command=lambda _x: self.redraw(),
             bd=0, highlightthickness=0, bg=TRANSPORT_BG, troughcolor='#b8c9df')
         self.zoom_scale.pack(side='left', padx=(1, 2))
@@ -461,8 +502,6 @@ class Composer(tk.Tk):
         mode_group = tk.Frame(transport_right, bg=TRANSPORT_BG)
         mode_group.pack(side='left', fill='y')
         tk.Frame(mode_group, bg=BORDER, width=1).pack(side='left', fill='y', padx=(0, 10), pady=7)
-        tk.Label(mode_group, text='EDITOR', bg=TRANSPORT_BG, fg=MUTED,
-                 font=('Segoe UI Semibold', 9)).pack(side='left', padx=(0, 7))
         self.mode_buttons = []
         mode_specs = [
             ('Mario Paint', 'simple', 'mario'),
@@ -480,7 +519,7 @@ class Composer(tk.Tk):
                 variable=self.mode, value=value, command=self.change_mode,
                 indicatoron=False, bg='#f5f7fb', fg=TEXT, selectcolor='#cbdfff',
                 relief='flat', activebackground='#dfeaff', activeforeground=TEXT,
-                font=('Segoe UI Semibold', 10 if compact else 11),
+                font=self._pixel_font('mode', compact),
                 padx=4, pady=2,
                 bd=0, highlightthickness=1, cursor='hand2',
             )
@@ -494,13 +533,13 @@ class Composer(tk.Tk):
         theme_group = tk.Frame(transport_right, bg=TRANSPORT_BG)
         theme_group.pack(side='left', padx=(3,0))
         self.moon_button = self._button(theme_group, '', lambda: self.set_theme('dark'), pad=1)
-        self.moon_button.configure(image=self._pixel('moon'), padx=1, pady=1, highlightthickness=1)
+        self.moon_button.configure(image=self._pixel('moon', 1), padx=1, pady=1, highlightthickness=1)
         self.moon_button.pack(side='left')
         self.theme_button = self._button(theme_group, 'TEMA CLARO', self.toggle_theme, pad=3)
-        self.theme_button.configure(font=('Segoe UI Semibold', 8), pady=5)
+        self.theme_button.configure(font=self._pixel_font('action', True), pady=5)
         self.theme_button.pack(side='left', padx=1)
         self.sun_button = self._button(theme_group, '', lambda: self.set_theme('light'), pad=1)
-        self.sun_button.configure(image=self._pixel('sun'), padx=1, pady=1, highlightthickness=1)
+        self.sun_button.configure(image=self._pixel('sun', 1), padx=1, pady=1, highlightthickness=1)
         self.sun_button.pack(side='left')
         ToolTip(self.moon_button,'Tema oscuro')
         ToolTip(self.sun_button,'Tema claro')
@@ -516,7 +555,7 @@ class Composer(tk.Tk):
         self.instruments_frame = instruments
         instruments.pack(fill='x', padx=9, pady=1)
         tk.Label(instruments, text='INSTRUMENTOS', bg=INSTRUMENT_BG, fg=MUTED,
-                 font=('Segoe UI Semibold', 10 if compact else 11)).pack(side='left', padx=(2, 10))
+                 font=self._pixel_font('heading', True)).pack(side='left', padx=(0, 3))
         # Uniform cells fill the available width. On narrow displays the
         # instrument palette scrolls independently instead of clipping buttons.
         palette_area = tk.Frame(instruments, bg=INSTRUMENT_BG)
@@ -536,7 +575,7 @@ class Composer(tk.Tk):
             self._instrument_icon_refs[name] = icon_image
             btn = self._button(self.instrument_cells, name, lambda p=program, n=name: self.choose_preset(p,n),
                                bg=INSTRUMENT_BUTTON, fg=TEXT, pad=0)
-            btn.configure(image=icon_image, compound='top', font=('Segoe UI', 9), padx=0, pady=1)
+            btn.configure(image=icon_image, compound='top', font=('Segoe UI', 9), padx=0, pady=1, highlightthickness=1)
             btn.grid(row=0, column=index, sticky='nsew', padx=1, pady=1)
             self.instrument_cells.grid_columnconfigure(index, weight=1, uniform='instrument')
             self.preset_buttons.append((btn, program))
@@ -665,7 +704,7 @@ class Composer(tk.Tk):
         self.bottom_frame = bottom
         bottom.pack(side='bottom', fill='x', padx=17, pady=(0, 4 if compact else 8))
         self.mixer_button = self._button(bottom, 'MOSTRAR MIXER', self.toggle_mixer, bg='#7626a9', fg=WHITE, pad=4)
-        self.mixer_button.configure(image=self._pixel('mixer'), compound='left', font=('Segoe UI Semibold', 9), pady=1)
+        self.mixer_button.configure(image=self._pixel('mixer', 1), compound='left', font=self._pixel_font('heading', True), pady=1)
         self._fixed_buttons.append((self.mixer_button, '#7626a9'))
         self.status_label = tk.Label(bottom, textvariable=self.status_var, bg=BG, fg=MUTED,
                  font=('Segoe UI', 8 if compact else 9), anchor='w')
@@ -693,7 +732,7 @@ class Composer(tk.Tk):
         pitch_area = tk.Frame(editor_frame, bg='#e9eff7', width=70)
         pitch_area.pack(side='left', fill='y')
         tk.Label(pitch_area, text='NOTA', bg='#dbe5f1', fg=MUTED,
-                 font=('Segoe UI Semibold', 9), height=2, width=9).pack(side='top', fill='x')
+                 font=self._pixel_font('heading', True), height=2, width=5).pack(side='top', fill='x')
         self.pitch_canvas = tk.Canvas(
             pitch_area, width=70, bg='#e9eff7', highlightthickness=0, bd=0)
         self.pitch_canvas.pack(side='top', fill='both', expand=True)
@@ -760,24 +799,35 @@ class Composer(tk.Tk):
         if not hasattr(self,'brand_title_label'):
             return
         width = int(event.width if event else self.header_frame.winfo_width())
-        mode = 'icons' if width < 800 else ('micro' if width < 1050 else ('compact' if width < 1450 else 'wide'))
-        if mode == self._header_layout_mode:
+        # Select a layout by actual measured text and icon widths, not DPI guesses.
+        if getattr(self, '_header_last_width', None) == width:
             return
-        self._header_layout_mode = mode
+        self._header_last_width = width
         if hasattr(self,'shortcuts_label'):
             self.shortcuts_label.configure(text='Ctrl+0 ajustar' if width < 1100 else 'Ctrl+S guardar · Ctrl+O abrir · Ctrl+Z deshacer · Ctrl+0 ajustar ventana · Supr borrar')
-        captions = ('Nuevo','Abrir','Guardar','Exportar') if mode in ('micro','icons') else ('Nuevo proyecto','Abrir archivo','Guardar proyecto','Exportar')
-        for button, caption in zip(self._action_buttons,captions):
-            button.configure(text=caption, font=('Segoe UI Semibold', 9 if mode != 'wide' else 10), padx=2 if mode=='micro' else 4)
-        self.brand_title_label.configure(image=self._pixel('logo' if mode=='wide' else 'logo_small'))
-        if mode == 'icons':
-            for button in self._action_buttons:
-                button.configure(text='')
+        for mode, captions, logo in (
+                ('wide' if width >= 1450 else 'compact', ('Nuevo proyecto','Abrir archivo','Guardar proyecto','Exportar'), 'logo' if width >= 1450 else 'logo_small'),
+                ('micro', ('Nuevo','Abrir','Guardar','Exportar'), 'logo_small'),
+                ('icons', ('','','',''), 'logo_small'),
+                ('tiny', ('','','',''), 'app')):
+            for button, caption in zip(self._action_buttons,captions):
+                button.configure(text=caption, font=self._pixel_font('action', mode != 'wide'), padx=2)
+            self.brand_title_label.configure(image=self._pixel(logo))
+            needed = sum(b.winfo_reqwidth()+7 for b in self._header_buttons) + self.brand_title_label.winfo_reqwidth() + self.font_button.winfo_reqwidth() + 30
+            if needed <= width or mode == 'tiny':
+                self._header_layout_mode = mode
+                break
 
     def _responsive_transport(self, event=None):
         if not hasattr(self,'transport_right'):
             return
         width = int(event.width if event else self.transport_frame.winfo_width())
+        scale = self._large_accessory_scale()
+        if getattr(self, '_accessory_scale', None) != scale:
+            self._accessory_scale = scale
+            self._sync_theme_buttons()
+            if hasattr(self, 'mixer_button'):
+                self.mixer_button.configure(image=self._pixel('mixer', scale))
         wrapped = width < self.transport_left.winfo_reqwidth()+self.transport_right.winfo_reqwidth()+14
         if wrapped == self._transport_wrapped:
             return
@@ -827,6 +877,7 @@ class Composer(tk.Tk):
         self.bind_all("<Control-d>", lambda e: self.duplicate_selected())
         self.bind_all("<Control-m>", lambda e: self.toggle_mixer())
         self.bind_all("<Control-t>", lambda e: self.toggle_theme())
+        self.bind_all("<Control-Shift-F>", lambda e: self._import_ui_fonts())
         self.bind_all("<Control-Key-0>", lambda e: self.fit_window_to_screen())
         self.bind_all("<Control-Shift-v>", lambda e: self.toggle_smart_view())
         # Space toggles transport except when typing into entry/spinbox.
@@ -1331,7 +1382,7 @@ class Composer(tk.Tk):
         self.compact_layout = bool(compact)
         if narrow is not None:
             self.narrow_layout = bool(narrow)
-        self.header_frame.configure(height=62 if compact else 68)
+        self.header_frame.configure(height=76)
         self._responsive_header()
         self._responsive_transport()
         self._responsive_track_toolbar()
@@ -1663,8 +1714,13 @@ class Composer(tk.Tk):
             return
         selected = self.track().program
         for btn, prog in self.preset_buttons:
-            btn.configure(bg=self.theme_paint("#d4e5ff" if prog == selected else "#f0f4fa"),
-                          fg=self.theme_paint("#245cbb" if prog == selected else TEXT))
+            palette = DARK if self.theme_name == 'dark' else LIGHT
+            active = prog == selected
+            bg = palette['instrument_selected'] if active else palette['instrument_button']
+            fg = palette['instrument_text']
+            border = palette['instrument_focus'] if active else palette['instrument_edge']
+            btn.configure(bg=bg, fg=fg, activebackground=palette['instrument_selected'],
+                          activeforeground=fg, highlightbackground=border, highlightcolor=border)
 
     def switch_track(self, event=None):
         idx = self.tracks_combo.current()
@@ -1672,6 +1728,7 @@ class Composer(tk.Tk):
             return
         self.active_track_id = self.project.tracks[idx].id
         self.selected_note_id = None
+        self._refresh_preset_highlight()
         self._refresh_soundfont_controls()
         self._refresh_scale_controls()
         self.redraw()
@@ -1762,7 +1819,7 @@ class Composer(tk.Tk):
 
     def _update_title(self):
         name = os.path.basename(self.project_path) if self.project_path else "Sin título"
-        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.17")
+        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.18")
 
     def push_undo(self):
         self.undo_stack.append((copy.deepcopy(self.project), self.active_track_id))

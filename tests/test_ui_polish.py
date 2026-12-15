@@ -15,7 +15,8 @@ class VisualAssetBuildTests(unittest.TestCase):
 
     def test_pyinstaller_includes_complete_assets_folder(self):
         script = (Path(__file__).resolve().parents[1] / "build_tools/build_release.ps1").read_text(encoding="utf-8-sig")
-        self.assertIn("'--add-data', 'assets;assets'", script)
+        self.assertIn("'--add-data', \"$assetsDir;assets\"", script)
+        self.assertIn('Resolve-Path -LiteralPath', script)
 
     def test_action_and_instrument_icons_are_bundled(self):
         base = Path(__file__).resolve().parents[1] / "app/assets"
@@ -61,8 +62,8 @@ class VisualRefinementGuiTests(unittest.TestCase):
     def test_reference_editor_icons_are_loaded_and_visible(self):
         self.assertIn("simple", self.root._ui_icon_refs)
         self.assertIn("roll", self.root._ui_icon_refs)
-        self.assertEqual(self.root._ui_icon_refs["simple"].width(), 32)
-        self.assertEqual(self.root._ui_icon_refs["roll"].height(), 32)
+        self.assertEqual(self.root._ui_icon_refs["simple"].width(), 64)
+        self.assertEqual(self.root._ui_icon_refs["roll"].height(), 64)
         self.assertTrue(self.root.mode_buttons[0].cget("image"))
         self.assertTrue(self.root.mode_buttons[1].cget("image"))
 
@@ -93,10 +94,10 @@ class VisualRefinementGuiTests(unittest.TestCase):
             self.assertGreaterEqual(self._font_size(button), 9)
 
     def test_top_action_buttons_use_reference_symbols_and_labels(self):
-        expected = (["Nuevo", "Abrir", "Guardar", "Exportar"]
-                    if self.root.header_frame.winfo_width() < 1050 else
-                    ["Nuevo proyecto", "Abrir archivo", "Guardar proyecto", "Exportar"])
-        self.assertEqual([button.cget("text") for button in self.root._action_buttons], expected)
+        expected = (['Nuevo','Abrir','Guardar','Exportar'] if self.root._header_layout_mode == 'micro' else
+                    ['','','',''] if self.root._header_layout_mode in ('icons','tiny') else
+                    ['Nuevo proyecto','Abrir archivo','Guardar proyecto','Exportar'])
+        self.assertEqual([button.cget('text') for button in self.root._action_buttons], expected)
         self.assertEqual(len(self.root._action_icon_refs), 4)
         self.assertTrue(all(button.cget("image") for button in self.root._action_buttons))
 

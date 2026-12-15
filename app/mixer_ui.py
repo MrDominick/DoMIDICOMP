@@ -47,12 +47,12 @@ class MixerPanel(tk.Frame):
         nav.pack(side='top', fill='x')
         nav.pack_propagate(False)
         tk.Label(nav, text='PISTAS', bg='#d9e5f5', fg=TEXT,
-                 font=('Segoe UI Semibold', 9)).pack(side='left', padx=(12, 7))
+                 font=app._pixel_font('heading', True)).pack(side='left', padx=(12, 7))
         self.left_button = tk.Button(nav, text='◀', command=lambda: self.scroll_tracks(-1),
                   bg=WHITE, fg=TEXT, relief='flat', bd=0, width=3,
                   cursor='hand2')
         self.left_button.pack(side='left', padx=(0, 4), pady=5)
-        self.hide_button = tk.Button(nav,text='OCULTAR MIXER',image=app._pixel('mixer'),compound='left',command=app.toggle_mixer,bg='#7626a9',fg=WHITE,activebackground='#5e1c88',activeforeground=WHITE,bd=0,font=('Segoe UI Semibold',9),padx=5,pady=1,cursor='hand2')
+        self.hide_button = tk.Button(nav,text='OCULTAR MIXER',image=app._pixel('mixer', 1),compound='left',command=app.toggle_mixer,bg='#7626a9',fg=WHITE,activebackground='#5e1c88',activeforeground=WHITE,bd=0,font=app._pixel_font('heading', True),padx=5,pady=1,cursor='hand2')
         self.hide_button.pack(side='right',padx=5,pady=2)
         ToolTip(self.hide_button,'Ocultar el Mixer (Ctrl+M)')
         self.nav_bar = ttk.Scrollbar(nav, orient='horizontal', command=self._xscroll)
