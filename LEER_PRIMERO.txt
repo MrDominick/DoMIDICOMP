@@ -1,18 +1,30 @@
-DoMIDICOMP v0.20 · Kit de compilación para Windows x64
+DoMIDICOMP v0.20 · Corrección de arranque del mixer · Windows x64
 
-El kit incluye el código, los recursos, un MIDI de prueba y la automatización
-para generar el instalador offline y la edición portable.
+Si tu instalación muestra KeyError 'head_text', recompila el programa con los
+archivos corregidos. El tema anterior carece de seis colores del mixer y usa
+una versión distinta del medidor. El código de la interfaz va dentro del EXE.
+No hace falta borrar proyectos, preferencias ni SoundFonts.
 
-Si ya tienes el repositorio de la v0.19
-1. Coloca el contenido de DoMIDICOMP_v0.20 en la raíz del proyecto.
-   Allí deben quedar app, build_tools, docs, ejemplos, tests y .github.
-2. Actualiza .github/workflows/windows-release.yml y guarda los cambios.
-3. En GitHub Actions elige DoMIDICOMP 0.20 - Windows offline release.
-   Pulsa Run workflow y descarga el artefacto DoMIDICOMP-v0.20-Windows-x64.
+Si ya compilas con GitHub Actions
+1. Descomprime la corrección. Desde la raíz de tu repositorio abre Add file,
+   luego Upload files. Arrastra las carpetas extraídas conservando sus rutas.
+   Debes ver app/visual_theme.py junto a app/app.py en el repositorio.
+   El parche funciona con tu flujo de Windows actual. Conserva .github.
+2. Guarda los cambios con Commit changes. En Actions, elige el flujo de
+   DoMIDICOMP para Windows y pulsa Run workflow en la rama que actualizaste.
+   Re-run jobs volvería a compilar el código de la ejecución anterior.
+3. En la nueva ejecución descarga el artefacto terminado en Windows-x64.
+   Descomprímelo y ejecuta DoMIDICOMP_v0.20_Setup_x64.exe en la misma
+   carpeta de instalación. El instalador conserva el nombre de la v0.20.
+   También puedes abrir la versión portable tras extraerla en otra carpeta.
+4. Abre el programa, alterna el tema y oculta y muestra el mixer con Ctrl+M.
+   Verás la cabecera de la pista Piano en los dos temas.
 
-En el artefacto encontrarás DoMIDICOMP_v0.20_Setup_x64.exe y
-DoMIDICOMP_v0.20_Portable_x64.zip. La compilación Windows está pendiente.
-También puedes abrir el código con Python 3.10+ y Tk mediante python app/app.py.
+Para crear un repositorio nuevo con el kit completo, consulta docs/Instalacion.md.
+La compilación ahora crea la ventana y el mixer con los dos temas antes de
+empaquetar y también durante las pruebas de las ediciones portable e instalada.
+La prueba del ejecutable registra mixer_ok en los informes de diagnóstico.
+Las pruebas locales se hicieron en Linux. Queda ejecutar la build en Windows.
 
 Para probar la versión
 • Abre ejemplos/Instrumentos_v020.mid. El clarinete cambia a oboe en el

@@ -2337,5 +2337,5 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == '--installation-check':
         from install_check import run_check
-        raise SystemExit(run_check(sys.argv[2]))
+        raise SystemExit(run_check(sys.argv[2], Composer))
     main()

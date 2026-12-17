@@ -56,4 +56,5 @@ class InstallLayoutTests(unittest.TestCase):
         finally: synth.close()
         result=install_check.check_installation(require_local=False)
         self.assertEqual(result['formats'],['WAV','MP3','FLAC'])
+        self.assertTrue(result['mixer_ok'])
         self.assertTrue(result['ok'])

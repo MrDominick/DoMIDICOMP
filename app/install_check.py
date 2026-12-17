@@ -8,7 +8,53 @@ import tempfile
 import wave
 
 
-def check_installation(require_local=True):
+def check_interface(composer_class=None):
+    """Exercise the actual startup path, including a complete mixer strip."""
+    import tkinter as tk
+    from midi_core import PALETTE
+    from pixel_fonts import CaptionRenderer
+    from visual_theme import strip_palette
+
+    required = {'base', 'head', 'border', 'inactive_border', 'text', 'muted',
+                'head_text', 'accent_text', 'control', 'control_text', 'line',
+                'trough', 'entry', 'entry_text'}
+    for theme in ('light', 'dark'):
+        for color in PALETTE:
+            missing = required.difference(strip_palette(color, theme))
+            if missing:
+                raise RuntimeError(
+                    'Actualiza app/visual_theme.py con la versión del mixer. '
+                    f'Faltan colores del tema {theme}: {", ".join(sorted(missing))}.')
+
+    if composer_class is None:  # Source-mode tests. The EXE passes its own class.
+        from app import Composer as composer_class
+    root = composer_class()
+    try:
+        root.withdraw()
+        errors = []
+        root.report_callback_exception = lambda typ, exc, tb: errors.append(exc)
+        root.open_mixer()
+        for theme in ('light', 'dark'):
+            root.theme_name = theme
+            root._apply_theme(persist=False)
+            root.update_idletasks()
+            track = root.track()
+            title = root.mixer_panel._strip_titles[track.id][1]
+            if title.cget('fg') != strip_palette(track.color, theme)['head_text']:
+                raise RuntimeError(f'Color incorrecto en la cabecera del mixer ({theme}).')
+        if errors:
+            raise RuntimeError(f'Error al iniciar el mixer: {errors[0]}') from errors[0]
+        captions = CaptionRenderer(root, {})
+        label = tk.Label(root)
+        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.20'):
+            captions.apply(label, text)
+            if not label.cget('image'):
+                raise RuntimeError(f'Falta el rótulo integrado «{text}».')
+    finally:
+        root.on_exit()
+
+
+def check_installation(require_local=True, composer_class=None):
     def resource_path(*parts):
         return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)).joinpath(*parts)
     from audio_export import export_audio, find_ffmpeg
@@ -16,9 +62,7 @@ def check_installation(require_local=True):
     from visual_theme import preferences_file
     from midi_core import Note, Project, Track, import_midi
     from instruments import GM_NAMES
-    from pixel_fonts import CaptionRenderer
     from sf2_audio import SoundFontSynth
-    import tkinter as tk
 
     base = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
     font = resource_path('assets', 'soundfonts', 'TimGM6mb.sf2')
@@ -32,18 +76,7 @@ def check_installation(require_local=True):
     demo = import_midi(base / 'ejemplos' / 'Instrumentos_v020.mid')
     if len(GM_NAMES) != 128 or [t.program for t in demo.tracks] != [71, 68, 12, 42, 10, -1]:
         raise RuntimeError('No se pudieron reconocer los instrumentos del MIDI incluido.')
-    root = tk.Tk()
-    root.withdraw()
-    try:
-        captions = CaptionRenderer(root, {})
-        label = tk.Label(root)
-        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.20'):
-            captions.apply(label, text)
-            if not label.cget('image'):
-                raise RuntimeError(f'Falta el rótulo integrado «{text}».')
-        root.update_idletasks()
-    finally:
-        root.destroy()
+    check_interface(composer_class)
     ffmpeg = find_ffmpeg()
     if not ffmpeg or (require_local and not Path(ffmpeg).resolve().is_relative_to(base / 'runtime' / 'ffmpeg')):
         raise RuntimeError('No se encontró el FFmpeg local.')
@@ -71,12 +104,12 @@ def check_installation(require_local=True):
                 flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
                 subprocess.run([ffmpeg, '-v', 'error', '-i', str(dest), '-f', 'null', '-'],
                                check=True, capture_output=True, creationflags=flags)
-    return {'ok': True, 'formats': ['WAV', 'MP3', 'FLAC'], 'ffmpeg': ffmpeg, 'fluidsynth': dll}
+    return {'ok': True, 'mixer_ok': True, 'formats': ['WAV', 'MP3', 'FLAC'], 'ffmpeg': ffmpeg, 'fluidsynth': dll}
 
 
-def run_check(result_file):
+def run_check(result_file, composer_class=None):
     try:
-        result = check_installation()
+        result = check_installation(composer_class=composer_class)
     except Exception as exc:
         result = {'ok': False, 'error': str(exc)}
     Path(result_file).write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')

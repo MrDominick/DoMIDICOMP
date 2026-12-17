@@ -26,6 +26,7 @@ function Smoke([string]$dir, [string]$result) {
     if (-not (Test-Path -LiteralPath $result)) { throw "El EXE no generó el resultado (código $($p.ExitCode))." }
     $check = Get-Content -LiteralPath $result -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($p.ExitCode -ne 0 -or -not $check.ok) { throw "Prueba fallida: $($check.error)" }
+    if (-not $check.mixer_ok) { throw 'Falta la prueba de apertura del mixer. Actualiza app/install_check.py.' }
     Write-Host (Get-Content -LiteralPath $result -Raw)
 }
 if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'La compilación requiere Windows x64.' }
@@ -59,6 +60,8 @@ Write-Host "PyInstaller assets: $assetsDir"
 Write-Host "PyInstaller icon: $appIcon"
 Push-Location $appDir
 try {
+    Write-Host 'Verificando el inicio del editor y el mixer en ambos temas...'
+    Run $Python @('-c', 'from app import Composer; from install_check import check_interface; check_interface(Composer)')
     Run $Python @('-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--windowed', '--name', 'DoMIDICOMP', '--contents-directory', 'recursos', '--icon', $appIcon, '--add-data', "$assetsDir;assets", '--distpath', $publish, '--workpath', (Join-Path $work 'pyinstaller'), '--specpath', $work, $entryPoint)
 } finally { Pop-Location }
 $fluidDir = Join-Path $stage 'runtime\fluidsynth\bin'
@@ -154,7 +157,7 @@ foreach ($file in @($setup,$portable)) { if ((Get-Item -LiteralPath $file).Lengt
 foreach ($name in @('ffmpeg-7.1.6.tar.xz','lame-3.100.tar.gz','audio-sha256.txt')) { if (-not (Test-Path -LiteralPath (Join-Path $sources $name))) { throw "Falta la fuente correspondiente: $name" } }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build_ffmpeg.sh') -Destination $sources
 Compress-Archive -Path (Join-Path $sources '*') -DestinationPath (Join-Path $release 'Fuentes_FFmpeg_LAME.zip') -CompressionLevel Optimal
-$report = [ordered]@{version='0.20'; platform='Windows x64'; installed_bytes=$actualInstalledBytes; portable_unpacked_bytes=$installedBytes; installer_bytes=(Get-Item $setup).Length; portable_zip_bytes=(Get-Item $portable).Length; fluid_asset=$assetName; fluid_sha256=$hash; checks=@('portable EXE: WAV/MP3/FLAC','portable marker: WAV/MP3/FLAC','extracted portable ZIP: WAV/MP3/FLAC','Inno Setup install','installed EXE: WAV/MP3/FLAC','uninstall'); offline_design=$true; clean_offline_machine_verified=$false}
+$report = [ordered]@{version='0.20'; platform='Windows x64'; installed_bytes=$actualInstalledBytes; portable_unpacked_bytes=$installedBytes; installer_bytes=(Get-Item $setup).Length; portable_zip_bytes=(Get-Item $portable).Length; fluid_asset=$assetName; fluid_sha256=$hash; checks=@('editor and mixer: light/dark','portable EXE: WAV/MP3/FLAC','portable marker: WAV/MP3/FLAC','extracted portable ZIP: WAV/MP3/FLAC','Inno Setup install','installed EXE: WAV/MP3/FLAC','uninstall'); offline_design=$true; clean_offline_machine_verified=$false}
 $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $release 'release-report.json') -Encoding UTF8
 Get-ChildItem -LiteralPath $release -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash,$_.Name } | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ASCII
 Write-Host "Paquetes generados en $release"

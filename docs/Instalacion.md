@@ -1,5 +1,15 @@
 # DoMIDICOMP v0.20 — Offline & Portable Edition
 
+## Actualización de arranque
+
+Si ya tienes el flujo de Windows en el repositorio, conserva `.github` y sigue `LEER_PRIMERO.txt`. La actualización acumulativa incluye `app/visual_theme.py` para que el mixer tenga todos sus colores. Para comprobar solo el arranque desde el código, ejecuta en la carpeta `app` el comando siguiente con una pantalla disponible.
+
+```bash
+python -c "from app import Composer; from install_check import check_interface; check_interface(Composer)"
+```
+
+El comando cierra la interfaz tras verificarla y devuelve código 0 si todo está bien. En la compilación, los informes de cada ejecutable deben incluir `"mixer_ok": true`. La verificación utiliza el proyecto inicial y mantiene tus preferencias de tema.
+
 ## Estado de esta entrega
 
 Este ZIP contiene el proyecto de desarrollo y las herramientas para generar los paquetes de Windows x64. La validación en Linux se recoge en `PRUEBAS_v0.20.txt`. Quedan pendientes la compilación, la medición del tamaño final y las pruebas en Windows.

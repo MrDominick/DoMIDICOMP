@@ -202,36 +202,54 @@ class ColorSlider(tk.Canvas):
 
     def _bounds(self):
         if self.vertical:
-            return 16., max(17., float(self.winfo_height()) - 16.)
-        return 11., max(12., float(self.winfo_width()) - 11.)
+            return 7, max(8, self.winfo_height()-7)
+        return 8, max(9, self.winfo_width()-8)
+
+    def _pixel_rect(self,x,y,w,h,color):
+        if w>0 and h>0:
+            self.create_rectangle(x,y,x+w,y+h,fill=color,outline='')
+
+    def _pixel_disc(self,x,y,widths,color):
+        # Integer scanlines: no antialiasing, outlines or fractional positions.
+        for i,w in enumerate(widths):
+            self._pixel_rect(x-w//2,y-len(widths)//2+i,w,1,color)
 
     def _draw(self):
         self.delete('all')
+        if self.winfo_width()<3 or self.winfo_height()<3:
+            return
         c = DARK if self.theme == 'dark' else LIGHT
-        accent = c[self.field]
-        start, end = self._bounds()
+        accent = {'pan':'#e83b46','reverb':'#f5d84b','delay_mix':'#289a3d',
+                  'delay_feedback':'#393ee2','volume':'#e43b43'}[self.field]
+        start,end = self._bounds()
         track = self.strip_palette['trough'] if self.strip_palette else c['slider_track']
         if self.vertical:
-            x = self.winfo_width() / 2
-            thumb_y = end - self._fraction() * (end-start)
-            self.create_rectangle(x-4,start,x+4,end,fill=track,outline='')
-            # Discrete 16-bit palette: blue at low values, red at high values.
-            colors = ['#2044c9','#4534b6','#722e99','#a42b67','#cc303e','#f34c43']
-            for i, color in enumerate(colors):
-                y1 = end-(i+1)*(end-start)/len(colors)
-                y2 = end-i*(end-start)/len(colors)
-                if y2 >= thumb_y:
-                    self.create_rectangle(x-4,max(y1,thumb_y),x+4,y2,fill=color,outline='')
-            self.create_rectangle(x-10,thumb_y-6,x+10,thumb_y+6,fill=c['slider_knob'],outline='#879ab4',width=2)
+            x=self.winfo_width()//2
+            thumb_y=round(end-self._fraction()*(end-start))
+            self._pixel_rect(x-3,start,7,end-start+1,track)
+            self._pixel_rect(x-2,start-1,5,1,track)
+            self._pixel_rect(x-2,end+1,5,1,track)
+            # Discrete gradient, from deep blue to red, clipped at the fader.
+            colors=['#083bb5','#1937b7','#3430ae','#4d2ba0','#67258e','#80217b','#981c65','#af174e','#c21337','#d51026','#e20e20']
+            for i,color in enumerate(colors):
+                y1=end-round((i+1)*(end-thumb_y)/len(colors))
+                y2=end-round(i*(end-thumb_y)/len(colors))
+                self._pixel_rect(x-3,y1,7,y2-y1,color)
+            self._pixel_rect(x-8,thumb_y-6,17,12,'#8e9b97')
+            self._pixel_rect(x-7,thumb_y-5,15,10,'#c7cecb')
+            self._pixel_rect(x-6,thumb_y-4,13,8,'#ffffff')
         else:
-            y = self.winfo_height()/2
-            thumb_x = start + self._fraction() * (end-start)
-            self.create_rectangle(start,y-3,end,y+3,fill=track,outline='')
-            self.create_rectangle(start,y-3,thumb_x,y+3,fill=accent,outline='')
-            # Squared-off octagonal thumb, no anti-aliased vector glow.
-            x=thumb_x
-            self.create_polygon(x-4,y-7,x+4,y-7,x+7,y-4,x+7,y+4,x+4,y+7,x-4,y+7,x-7,y+4,x-7,y-4,
-                                fill=c['slider_knob'],outline=accent,width=2)
+            y=self.winfo_height()//2
+            x=round(start+self._fraction()*(end-start))
+            self._pixel_rect(start-2,y-3,end-start+5,6,track)
+            self._pixel_rect(start-3,y-2,1,4,track)
+            self._pixel_rect(end+3,y-2,1,4,track)
+            if x>start:
+                self._pixel_rect(start-2,y-3,x-start+2,6,accent)
+                self._pixel_rect(start-3,y-2,1,4,accent)
+            self._pixel_disc(x,y,(5,9,11,13,15,15,15,15,15,15,15,13,11,9,5),accent)
+            self._pixel_disc(x,y,(5,7,9,11,11,11,11,11,9,7,5),'#a5aca9')
+            self._pixel_disc(x,y,(3,5,7,9,9,9,7,5,3),'#ffffff')
 
     def set_value(self, value, notify=False):
         value = max(self.minimum, min(self.maximum, int(round(value))))
@@ -320,36 +338,52 @@ def mix_hex(a,b,amount):
 
 
 def strip_palette(color,theme):
-    dark = theme=='dark'
-    base=mix_hex('#172335' if dark else '#ffffff',color,.27 if dark else .15)
-    head=mix_hex('#142238' if dark else '#ffffff',color,.53 if dark else .32)
-    return {'base':base,'head':head,'border':mix_hex(color,'#ffffff' if dark else '#16243b',.12),
-            'text':'#f3f6ff' if dark else '#18263b','muted':'#d0dfec' if dark else '#40546b',
-            'trough':mix_hex(base,'#ffffff' if dark else '#24364f',.19),
-            'entry':'#dce7f5' if dark else '#ffffff','entry_text':'#142238'}
+    """Track-hued palette, calibrated to the supplied green channel strip."""
+    dark=theme=='dark'
+    base=mix_hex('#0b0b0b' if dark else '#ffffff',color,.32 if dark else .13)
+    head=mix_hex('#141414' if dark else '#ffffff',color,.59 if dark else .35)
+    border=mix_hex(color,'#ffffff' if dark else '#17251e',.08 if dark else .20)
+    control=mix_hex(base,color,.38 if dark else .23)
+    if dark:control=mix_hex(control,'#528e86',.16)
+    trough=mix_hex(base,'#b1d6c6' if dark else '#314d43',.19)
+    # Choose foregrounds based on luminance, including user-selected colors.
+    def ink(bg):
+        rgb=[int(bg[i:i+2],16)/255 for i in (1,3,5)]
+        l=sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for w,v in zip((.2126,.7152,.0722),rgb))
+        return '#ffffff' if l<.179 else '#000000'
+    return {'base':base,'head':head,'border':border,'inactive_border':mix_hex(base,color,.56),
+            'text': '#f4fff8' if dark else '#16251d',
+            'muted': '#c5dcd1' if dark else '#344b40',
+            'head_text':ink(head),'accent_text':ink(border),
+            'control':control,'control_text':ink(control),'line':mix_hex(base,'#ffffff' if dark else '#17251e',.68 if dark else .48),
+            'trough':trough,'entry':mix_hex('#ffffff',color,.15 if dark else .07),
+            'entry_text':'#12271a'}
 
 
 class ActivityMeter(tk.Canvas):
     """MIDI velocity activity (not measured PCM/dB), with pan indication."""
     def __init__(self, master):
-        super().__init__(master,width=21,height=82,bd=0,highlightthickness=0)
-        self.levels=(-1,-1); self.base='#18263a'; self.segments=[]
+        super().__init__(master,width=19,height=95,bd=0,highlightthickness=0)
+        self.levels=(-1,-1);self.base='#18263a';self.segments=[];self._palette=None
         self.set_palette(self.base)
         ToolTip(self,'Actividad MIDI L/R estimada por velocidad, volumen y panorama; no es un medidor de audio ni de dB.')
-    def set_palette(self,base):
-        if base == self.base and self.segments:
-            return
-        self.base=base; self.configure(bg=base); self.delete('all');self.segments=[]
+    def set_palette(self,base,trough=None,ink=None):
+        trough=trough or mix_hex(base,'#a8b8ce',.18)
+        ink=ink or ('#dce7f5' if sum(int(base[i:i+2],16) for i in (1,3,5))<420 else '#24364f')
+        palette=(base,trough,ink)
+        if palette==self._palette and self.segments:return
+        previous=self.levels
+        self._palette=palette;self.base=base;self.trough=trough
+        self.configure(bg=base);self.delete('all');self.segments=[]
         for col in range(2):
             cells=[]
             for i in range(12):
-                y=68-i*5
-                cells.append(self.create_rectangle(2+col*10,y,9+col*10,y+3,outline='',fill='#34445a'))
+                y=80-round(i*6.4)
+                cells.append(self.create_rectangle(1+col*9,y,8+col*9,y+5,outline='',fill=trough))
             self.segments.append(cells)
-        ink='#dce7f5' if sum(int(base[i:i+2],16) for i in (1,3,5))<420 else '#24364f'
-        self.create_text(10,4,text='MIDI',fill=ink,font=('Segoe UI',5))
-        self.create_text(5,78,text='L',fill=ink,font=('Segoe UI',6));self.create_text(15,78,text='R',fill=ink,font=('Segoe UI',6))
-        self.levels=(-1,-1);self.set_levels(0,0)
+        self.create_text(9,3,text='MIDI',fill=ink,font=('Segoe UI',-7,'bold'))
+        self.create_text(4,90,text='L',fill=ink,font=('Segoe UI',-8));self.create_text(13,90,text='R',fill=ink,font=('Segoe UI',-8))
+        self.levels=(-1,-1);self.set_levels(max(0,previous[0])/12,max(0,previous[1])/12)
     def set_levels(self,left,right):
         levels=tuple(max(0,min(12,round(v*12))) for v in (left,right))
         if levels==self.levels:return
@@ -359,5 +393,5 @@ class ActivityMeter(tk.Canvas):
             for i,cell in enumerate(self.segments[col]):
                 if previous[col] >= 0 and (i < previous[col]) == (i < n):
                     continue
-                color=('#ee4851' if i>=10 else '#f1d34b' if i>=8 else '#4ad274') if i<n else mix_hex(self.base,'#a8b8ce',.18)
+                color=('#ee4851' if i>=10 else '#f1d34b' if i>=8 else '#4ad274') if i<n else self.trough
                 self.itemconfigure(cell,fill=color)
