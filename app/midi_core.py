@@ -2,12 +2,14 @@
 
 Only Python's standard library is required. Internal timing: 480 ticks/quarter.
 MIDI import retains note pitches, starts, lengths, channels and first tempo/meter;
-complex tempo and instrument changes are not retained in this initial editor.
+separate strips keep instruments independently editable when a channel changes sound.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
+from bisect import bisect_right
+from instruments import gm_name, named_program
 import json
 import re
 import struct
@@ -95,6 +97,12 @@ class Track:
     smart_view: bool = False     # highlight in-scale rows in both editors
     snap_to_scale: bool = False # snap newly placed/moved notes to the scale
 
+    # Original MIDI routing remains independent of any SoundFont override.
+    midi_bank: int = 0          # Bank Select MSB << 7 | LSB
+    drum_kit: int = 0           # channel 10 program (program itself remains -1)
+    gm_source: str = "program"  # program, name, default, empty
+    sf2_name: str = ""          # display cache only, never used for synthesis
+
 @dataclass
 class Project:
     bpm: int = 120
@@ -127,6 +135,10 @@ class Project:
                           soundfont_path=str(raw_track.get("soundfont_path", "")),
                           sf2_bank=int(raw_track.get("sf2_bank", 0)),
                           sf2_preset=int(raw_track.get("sf2_preset", 0)),
+                          midi_bank=int(raw_track.get("midi_bank", 0)),
+                          drum_kit=int(raw_track.get("drum_kit", 0)),
+                          gm_source=str(raw_track.get("gm_source", "program")),
+                          sf2_name=str(raw_track.get("sf2_name", ""))[:80],
                           volume=int(raw_track.get("volume", 100)),
                           pan=int(raw_track.get("pan", 64)),
                           reverb=int(raw_track.get("reverb", 0)),
@@ -151,6 +163,9 @@ class Project:
                     0 <= track.delay_feedback <= 85 and
                     track.delay_division in ("Off", "1/16", "1/8", "1/4", "1/2")):
                 raise ValueError("Un control del mezclador contiene datos no válidos.")
+            if (not 0 <= track.midi_bank <= 16383 or not 0 <= track.drum_kit <= 127 or
+                    track.gm_source not in ("program", "name", "default", "empty")):
+                raise ValueError("Identificación de instrumento MIDI no válida.")
             if not (track.program in range(-1, 128) and track.channel in range(16)):
                 raise ValueError("Instrumento o canal MIDI inválido.")
             tracks.append(track)
@@ -188,10 +203,22 @@ def load_project(path: str) -> Project:
         raise ValueError("No es un proyecto de MIDI Composer.")
     project = Project.from_dict(raw)
     base = Path(path).resolve().parent
+    preset_names = {}
     for t in project.tracks:
         if t.soundfont_path:
             font = Path(t.soundfont_path).expanduser()
             t.soundfont_path = str(font if font.is_absolute() else (base / font).resolve())
+            # Resolve legacy names once per local bank without loading the samples.
+            if (not t.sf2_name and font.suffix.lower() in ('.sf2', '.sf3')
+                    and not t.soundfont_path.startswith(('//', '\\\\'))):
+                from sf2_reader import read_presets
+                if t.soundfont_path not in preset_names:
+                    try:
+                        presets = read_presets(t.soundfont_path) if Path(t.soundfont_path).is_file() else []
+                    except (OSError, ValueError):
+                        presets = []
+                    preset_names[t.soundfont_path] = {(p.bank, p.program): p.name for p in presets}
+                t.sf2_name = preset_names[t.soundfont_path].get((t.sf2_bank, t.sf2_preset), "")
     return project
 
 
@@ -235,6 +262,14 @@ def midi_track_write(events):
     return chunk(b"MTrk", bytes(data))
 
 
+def program_messages(track, channel, reset_bank=False):
+    """Select the original GM program or kit. SF2 coordinates need not be GM."""
+    if track.midi_bank or reset_bank:
+        yield (0xB0 | channel, 0, track.midi_bank >> 7)
+        yield (0xB0 | channel, 32, track.midi_bank & 127)
+    yield (0xC0 | channel, track.drum_kit if track.program == -1 else track.program)
+
+
 def export_midi(path: str, project: Project):
     tempo_us = round(60_000_000 / project.bpm)
     data = [
@@ -242,17 +277,23 @@ def export_midi(path: str, project: Project):
         (0, 1, bytes([0xFF, 0x58, 0x04, project.numerator, project.denominator.bit_length()-1, 24, 8])),
     ]
     streams = [midi_track_write(data)]
+    owners = Counter(9 if t.program == -1 else t.channel for t in project.tracks if t.notes)
     for track in project.tracks:
         events = []
-        name = track.name.encode("utf-8")[:127]
+        name = track.name.encode("utf-8")[:127].decode("utf-8", "ignore").encode("utf-8")
         events.append((0, 0, b"\xFF\x03" + vlq_encode(len(name)) + name))
         channel = 9 if track.program == -1 else track.channel
-        if channel != 9:
-            events.append((0, 1, bytes([0xC0 | channel, max(0, min(track.program, 127))])))
+        if not track.notes and track.gm_source == "empty":
+            streams.append(midi_track_write(events))
+            continue
+        shared = owners[channel] > 1
+        if not shared or not track.notes:
+            events.extend((0, 1, bytes(msg)) for msg in program_messages(track, channel))
         # Store standard volume, pan and reverb-send controllers in MIDI.
         # Mute/solo and MIDI delay remain editor settings, saved in .mcp only.
         for controller, value in ((7, track.volume), (10, track.pan), (91, track.reverb)):
             events.append((0, 1, bytes([0xB0 | channel, controller, value])))
+        sent_at = set()
         for note in track.notes:
             if not (0 <= note.pitch <= 127 and note.length > 0):
                 continue
@@ -260,6 +301,11 @@ def export_midi(path: str, project: Project):
             end = start + int(note.length)
             pitch = note.pitch
             velocity = max(1, min(note.velocity, 127))
+            # When all melodic channels are taken, or two kits share ch.10,
+            # restore this sound at the note onset instead of only at tick 0.
+            if shared and start not in sent_at:
+                events.extend((start, 3, bytes(msg)) for msg in program_messages(track, channel, True))
+                sent_at.add(start)
             events.append((start, 3, bytes([0x90 | channel, pitch, velocity])))
             events.append((end, 2, bytes([0x80 | channel, pitch, 0])))
         streams.append(midi_track_write(events))
@@ -291,14 +337,17 @@ def import_midi(path: str) -> Project:
     bpm = 120
     numerator, denominator = 4, 4
     tempo_found = meter_found = False
-    groups = []
+    sources = []
+    # Type 1 files sometimes put their channel setup in a separate MTrk.
+    channel_programs = defaultdict(list)
     for trk_idx in range(ntracks):
         label, buf, offset = _read_chunk(raw, offset)
         if label != b"MTrk":
             raise ValueError("Se esperaba una pista MIDI.")
         pos, abs_tick, running = 0, 0, None
-        track_name = f"Pista {trk_idx+1}"
-        program = {}
+        track_name = instrument_name = ""
+        programs = defaultdict(list)
+        banks = defaultdict(int)
         channel_controls = defaultdict(dict)
         active = defaultdict(deque)
         per_channel_notes = defaultdict(list)
@@ -327,8 +376,16 @@ def import_midi(path: str) -> Project:
                 if pos + length > len(buf):
                     raise ValueError("Metadato MIDI truncado.")
                 payload = buf[pos:pos+length]; pos += length
-                if kind == 0x03 and payload:
-                    track_name = payload.decode("utf-8", errors="replace").strip() or track_name
+                if kind in (0x03, 0x04) and payload:
+                    try:
+                        text = payload.decode("utf-8")
+                    except UnicodeDecodeError:
+                        text = payload.decode("cp1252", errors="replace")
+                    text = " ".join(text.replace(chr(0), "").split()).strip()
+                    if kind == 0x03:
+                        track_name = text or track_name
+                    elif not instrument_name:
+                        instrument_name = text
                 elif kind == 0x51 and len(payload) == 3 and not tempo_found:
                     us = int.from_bytes(payload, "big")
                     if us:
@@ -361,49 +418,101 @@ def import_midi(path: str) -> Project:
             a = buf[pos]
             b = buf[pos+1] if ndata == 2 else 0
             pos += ndata
+            if a > 127 or b > 127:
+                raise ValueError("Datos de canal MIDI inválidos.")
             if kind == 0xC0:
-                program.setdefault(ch, a)
+                change = (abs_tick, trk_idx, pos, a, banks[ch])
+                programs[ch].append(change)
+                channel_programs[ch].append(change)
+            elif kind == 0xB0 and a in (0, 32):
+                banks[ch] = ((b << 7) | (banks[ch] & 127) if a == 0 else
+                             (banks[ch] & 0x3f80) | b)
             elif kind == 0xB0 and a in (7, 10, 91) and a not in channel_controls[ch]:
                 channel_controls[ch][a] = b
             elif kind == 0x90 and b > 0:
-                active[(ch, a)].append((abs_tick, b))
+                active[(ch, a)].append((abs_tick, b, pos))
             elif kind == 0x80 or (kind == 0x90 and b == 0):
                 queue = active[(ch, a)]
                 if queue:
-                    start_tick, vel = queue.popleft()
-                    per_channel_notes[ch].append((start_tick, max(1, abs_tick-start_tick), a, vel))
+                    start_tick, vel, order = queue.popleft()
+                    per_channel_notes[ch].append((start_tick, max(1, abs_tick-start_tick), a, vel, order))
         # Recover notes missing note-off using minimum duration.
         for (ch, pitch), queue in active.items():
-            for start, vel in queue:
-                per_channel_notes[ch].append((start, max(1, original_ppq // 4), pitch, vel))
-        # Preserve EVERY source MIDI track in the mixer, even if it has no notes.
-        # Type 0/MTrk may contain several channels: split them into separate
-        # editable strips. Type 1 conductor/empty tracks also get a strip.
-        channels = sorted(set(per_channel_notes) | set(program) | set(channel_controls))
+            for start, vel, order in queue:
+                per_channel_notes[ch].append((start, max(1, original_ppq // 4), pitch, vel, order))
+        sources.append((track_name, instrument_name, programs, per_channel_notes, channel_controls))
+
+    for timeline in channel_programs.values():
+        timeline.sort()
+    groups = []
+    for index, (title, hint, programs, notes, controls) in enumerate(sources):
+        channels = sorted(set(notes) | set(programs) | set(controls))
         if not channels:
-            groups.append((track_name, None, 0, [], {}))
-        else:
-            for ch in channels:
-                groups.append((track_name, ch, -1 if ch == 9 else program.get(ch, 0),
-                               per_channel_notes[ch], channel_controls[ch]))
+            groups.append((title or f"Pista {index+1}", None, 0, 0, 0, "empty", [], {}))
+            continue
+        fallback = named_program(hint, title) if len(channels) == 1 else None
+        for ch in channels:
+            # Honor a track's own program map even when another track reuses
+            # the same channel. Otherwise accept a separate setup track.
+            local = programs.get(ch)
+            timeline = local or channel_programs[ch]
+            def sound_at(tick, order):
+                # Respect same-tick order locally. A setup-only MTrk can be
+                # stored after the note track, so allow its entire tick.
+                key = (tick, index, order) if local else (tick, ntracks, 0)
+                offset = bisect_right(timeline, key)
+                if offset:
+                    program, bank = timeline[offset-1][3:]
+                    source = "program"
+                elif fallback is not None and not timeline and ch != 9:
+                    program, bank, source = fallback, 0, "name"
+                else:
+                    program, bank, source = 0, 0, "program" if ch == 9 else "default"
+                return (-1 if ch == 9 else program, bank, program if ch == 9 else 0), source
+
+            parts = {}
+            # Assignment belongs to the note-on, including sustained notes
+            # whose note-off arrives after one or more program changes.
+            for record in sorted(notes[ch], key=lambda r: (r[0], r[4])):
+                sound, origin = sound_at(record[0], record[4])
+                records, _ = parts.setdefault(sound, ([], origin))
+                records.append(record[:4])
+            if not parts:
+                sound, origin = sound_at(float('inf'), 0)
+                parts[sound] = [], origin
+            for (program, bank, kit), (records, origin) in parts.items():
+                name = title
+                if not name or re.fullmatch(r'(?:track|pista|channel|canal)\s*#?\s*\d+', name, re.I):
+                    name = hint if origin == "default" and hint else gm_name(program, kit)
+                # Do not bake channel numbers into titles. Shared source
+                # channels may need a different output channel on each strip.
+                if (len(parts) > 1 or len(channels) > 1) and name == title and name != gm_name(program, kit):
+                    name += " · " + gm_name(program, kit)
+                groups.append((name, 9 if program == -1 else ch, program, bank, kit, origin,
+                               records, controls[ch]))
+                if len(groups) > 1024:
+                    raise ValueError("El MIDI contiene más de 1024 pistas e instrumentos independientes.")
+
     project = Project(bpm=bpm, numerator=numerator, denominator=denominator)
     last_id = 0
-    # Keep silent conductor tracks away from channels already used in the file.
-    reserved_channels = {ch for _, ch, _, _, _ in groups if ch is not None and ch != 9}
-    for ix, (name, channel, program, records, ctrls) in enumerate(groups):
-        # Conductor/meta-only tracks need a harmless placeholder channel. Their
-        # empty tracks must not send program changes or MIDI controllers to it.
-        used = {t.channel for t in project.tracks if t.channel != 9 and t.notes}
+    reserved = {ch for _, ch, _, _, _, _, records, _ in groups if ch is not None and records}
+    free = iter(c for c in range(16) if c not in reserved and c != 9)
+    used = set()
+    # Reserve actual playing channels first. A conductor must not consume
+    # a free channel that is needed by an instrument change later in the file.
+    # Allocate idle placeholders from the opposite end to reduce conflicts.
+    placeholders = iter(c for c in reversed(range(16)) if c not in reserved and c != 9)
+    for ix, (name, channel, program, bank, kit, origin, records, ctrls) in enumerate(groups):
         if channel is None:
-            channel = next((c for c in range(16) if c not in reserved_channels and c != 9), 0)
-            reserved_channels.add(channel)
-        elif channel != 9 and channel in used:
-            unused = next((c for c in range(16) if c not in used and c != 9), None)
-            if unused is not None:
-                channel = unused
-        track = Track(id=ix+1, name=name if len(groups) <= ntracks else f"{name} · Ch {channel+1}",
-                      program=program, channel=channel, color=PALETTE[ix % len(PALETTE)],
-                      volume=ctrls.get(7, 100), pan=ctrls.get(10, 64), reverb=ctrls.get(91, 0))
+            channel = next(placeholders, 0)
+        elif records and channel != 9:
+            if channel in used:
+                channel = next(free, channel)
+            used.add(channel)
+        track = Track(id=ix+1, name=name, program=program, channel=channel,
+                      midi_bank=bank, drum_kit=kit, gm_source=origin,
+                      color=PALETTE[ix % len(PALETTE)], volume=ctrls.get(7, 100),
+                      pan=ctrls.get(10, 64), reverb=ctrls.get(91, 0))
         for start, length, pitch, vel in records:
             last_id += 1
             track.notes.append(Note(id=last_id, start=round(start*PPQ/original_ppq),

@@ -14,7 +14,9 @@ def check_installation(require_local=True):
     from audio_export import export_audio, find_ffmpeg
     from sf2_reader import read_presets
     from visual_theme import preferences_file
-    from midi_core import Note, Project, Track
+    from midi_core import Note, Project, Track, import_midi
+    from instruments import GM_NAMES
+    from pixel_fonts import CaptionRenderer
     from sf2_audio import SoundFontSynth
     import tkinter as tk
 
@@ -27,9 +29,18 @@ def check_installation(require_local=True):
     if (base / 'portable.flag').is_file() and getattr(sys, 'frozen', False):
         if preferences_file() != base / 'config' / 'preferences.json':
             raise RuntimeError('La configuración portable no es local.')
+    demo = import_midi(base / 'ejemplos' / 'Instrumentos_v020.mid')
+    if len(GM_NAMES) != 128 or [t.program for t in demo.tracks] != [71, 68, 12, 42, 10, -1]:
+        raise RuntimeError('No se pudieron reconocer los instrumentos del MIDI incluido.')
     root = tk.Tk()
     root.withdraw()
     try:
+        captions = CaptionRenderer(root, {})
+        label = tk.Label(root)
+        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.20'):
+            captions.apply(label, text)
+            if not label.cget('image'):
+                raise RuntimeError(f'Falta el rótulo integrado «{text}».')
         root.update_idletasks()
     finally:
         root.destroy()

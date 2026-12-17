@@ -1,4 +1,4 @@
-"""DoMIDICOMP v0.18 - custom toolbar, instrument and pixel-art icons.
+"""DoMIDICOMP v0.20 - custom toolbar, instrument and pixel-art icons.
 
 Run with: python app.py
 Requires Python 3.10+ with Tkinter; no pip packages needed.
@@ -16,14 +16,16 @@ import threading
 import queue
 import zipfile
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk, colorchooser
+from tkinter import font as tkfont, filedialog, messagebox, ttk, colorchooser
 from pathlib import Path
 
 from midi_core import (Note, Track, Project, PPQ, PALETTE, PRESETS,
-                       import_midi, export_midi, load_project, save_project, next_track_name)
+                       import_midi, export_midi, load_project, save_project, next_track_name, program_messages)
 from sf2_audio import SoundFontSynth, SoundFontError
 from audio_export import export_audio, audible_tracks, needs_default_font, find_default_gm_font, find_ffmpeg, ExportCancelled
-from sf2_reader import read_presets
+from sf2_reader import SFPreset, read_presets, suggested_preset
+from instruments import GM_NAMES, instrument_name, instrument_detail
+from instrument_picker import fit_text, pick_instrument
 from playback import schedule, audible_volume
 from routing import is_audible, plan_windows_channels, system_channel_controls
 from mixer_ui import MixerPanel
@@ -114,7 +116,8 @@ class Composer(tk.Tk):
         register_local_fonts()
         super().__init__()
         self.typography = PixelTypography(self)
-        self.title("DoMIDICOMP · v0.18")
+        self._caption = self.typography.captions.apply
+        self.title("DoMIDICOMP · v0.20")
         self.theme_name = load_theme()
         self.configure(bg=BG)
         self.window_fit = calculate_window_fit(
@@ -199,7 +202,8 @@ class Composer(tk.Tk):
         self._update_tracks()
         self.redraw()
         self._initial_view_job = self.after(120, self._initial_view)
-        self._initial_sash_job = self.after(180, self._position_mixer_sash)
+        # No delayed resize after a user has already moved or hidden the dock.
+        self._initial_sash_job = self.after_idle(self._position_mixer_sash)
         self._fit_sash_job = None
         self._toggle_sash_job = None
         if self.audio.error:
@@ -323,7 +327,7 @@ class Composer(tk.Tk):
             messagebox.showinfo('Fuentes Pixel Art', 'Fuentes importadas: ' + ', '.join(names) +
                 '\n\nGuarda tu proyecto y reinicia DoMIDICOMP para activarlas. Solo uso local no comercial.', parent=self)
         else:
-            messagebox.showwarning('Fuentes Pixel Art', 'No se reconocieron las fuentes originales de la v0.18.', parent=self)
+            messagebox.showwarning('Fuentes Pixel Art', 'No se reconocieron las fuentes seleccionadas. Puedes seguir usando los rótulos integrados.', parent=self)
 
     def _pixel_font(self, role, compact=False):
         return self.typography.font(role, compact)
@@ -341,6 +345,16 @@ class Composer(tk.Tk):
             self.brand_version_label.configure(bg='#000000', fg='#b8cce3')
         if hasattr(self, 'mode_buttons'):
             self._style_mode_buttons()
+            self._caption(self.brand_version_label, 'v0.20', color='#b8cce3')
+            self._caption(self.font_button, 'Aa')
+            if self.font_button.cget('image'):
+                self.font_button.configure(width=34, height=32)
+            self._caption(self.instrument_title, 'INSTRUMENTOS', color=self.theme_paint(TEXT))
+            self._caption(self.note_title, 'NOTA', color=self.theme_paint(TEXT))
+            self._caption(self.play_btn, 'Pausar' if self.playing else 'Reproducir', self._pixel('play'))
+            self._caption(self._transport_buttons[1], 'Detener', self._pixel('stop'))
+            for button in self.mode_buttons:
+                self._caption(button, button.cget('text'), self._ui_icon_refs.get(button.cget('value')))
         if hasattr(self, 'theme_button'):
             self._sync_theme_buttons()
 
@@ -360,6 +374,9 @@ class Composer(tk.Tk):
                              activebackground='#3266ad', highlightbackground='#7195c9')
         self.theme_button.configure(text='CLARO' if self.theme_name == 'dark' else 'OSCURO',
                                     bg='#1458c6', fg='#ffffff', activebackground='#164b9e', activeforeground='#ffffff')
+        self._caption(self.theme_button, self.theme_button.cget('text'))
+        if self.theme_button.cget('image'):
+            self.theme_button.configure(width=66, height=32)
 
     def set_theme(self, theme):
         if theme != self.theme_name:
@@ -399,16 +416,16 @@ class Composer(tk.Tk):
         brand = tk.Frame(header, bg='#000000')
         self.brand_frame = brand
         brand.pack(side='right', padx=6)
-        self.brand_version_label = tk.Label(brand, text='v0.18', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
+        self.brand_version_label = tk.Label(brand, text='v0.20', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
         self.brand_version_label.place(relx=1, x=-1, y=0, anchor='ne')
         self.brand_title_label = tk.Label(brand, image=self._pixel('logo_small'), bg='#000000', bd=0)
-        self.brand_title_label.pack(side='top',pady=(4,0))
+        self.brand_title_label.pack(side='top',pady=(16,0))
         self.brand_version_label.lift()
         self.font_button = self._button(header, 'Aa', self._import_ui_fonts, bg='#284968', fg=WHITE, pad=5)
         self.font_button.configure(font=self._pixel_font('heading', True), pady=4, highlightthickness=1)
         self.font_button.pack(side='right', padx=4)
         self._fixed_buttons.append((self.font_button, '#284968'))
-        ToolTip(self.font_button, 'Importar fuentes Pixel Art (ZIP originales, uso local)')
+        ToolTip(self.font_button, 'Rótulos pixel art integrados. Importar fuentes locales opcionales')
         action_specs = [
             ('Nuevo proyecto', 'new', self.new_project, '#a71920'),
             ('Abrir archivo', 'open', self.open_any, '#176c2b'),
@@ -424,6 +441,7 @@ class Composer(tk.Tk):
                              padx=4, pady=1, highlightthickness=1)
             button.pack(side='left', padx=(4, 1), pady=3)
             self._header_buttons.append(button)
+            button._icon = image
             self._action_buttons.append(button)
             self._fixed_buttons.append((button,color))
             ToolTip(button, 'Exportar MIDI, WAV, MP3 o FLAC (Ctrl+Mayús+S)' if icon == 'export' else caption)
@@ -554,8 +572,18 @@ class Composer(tk.Tk):
         instruments = tk.Frame(pane, bg=INSTRUMENT_BG)
         self.instruments_frame = instruments
         instruments.pack(fill='x', padx=9, pady=1)
-        tk.Label(instruments, text='INSTRUMENTOS', bg=INSTRUMENT_BG, fg=MUTED,
-                 font=self._pixel_font('heading', True)).pack(side='left', padx=(0, 3))
+        group = tk.Frame(instruments, width=142, height=48, bg=INSTRUMENT_BG)
+        group.pack(side='left', padx=(0, 5))
+        self.instrument_title = tk.Label(group, text='INSTRUMENTOS', bg=INSTRUMENT_BG, fg=MUTED,
+                                         font=self._pixel_font('heading', True))
+        self.instrument_title.place(x=0, y=0, width=142, height=22)
+        self.instrument_button = self._button(group, '', self.choose_instrument,
+                                              bg='#1458b3', fg=WHITE, pad=2)
+        self.instrument_button.configure(font=('Segoe UI', -11, 'bold'), pady=0)
+        self.instrument_button.place(x=0, y=23, width=142, height=24)
+        self._fixed_buttons.append((self.instrument_button, '#1458b3'))
+        self._instrument_tip = ToolTip(self.instrument_button, '')
+        self._instrument_font = tkfont.Font(self, font=self.instrument_button.cget('font'))
         # Uniform cells fill the available width. On narrow displays the
         # instrument palette scrolls independently instead of clipping buttons.
         palette_area = tk.Frame(instruments, bg=INSTRUMENT_BG)
@@ -731,8 +759,12 @@ class Composer(tk.Tk):
 
         pitch_area = tk.Frame(editor_frame, bg='#e9eff7', width=70)
         pitch_area.pack(side='left', fill='y')
-        tk.Label(pitch_area, text='NOTA', bg='#dbe5f1', fg=MUTED,
-                 font=self._pixel_font('heading', True), height=2, width=5).pack(side='top', fill='x')
+        pitch_title = tk.Frame(pitch_area, width=70, height=31)
+        pitch_title.pack(side='top', fill='x')
+        pitch_title.pack_propagate(False)
+        self.note_title = tk.Label(pitch_title, text='NOTA', bg='#dbe5f1', fg=MUTED,
+                                   font=self._pixel_font('heading', True))
+        self.note_title.pack(fill='both', expand=True)
         self.pitch_canvas = tk.Canvas(
             pitch_area, width=70, bg='#e9eff7', highlightthickness=0, bd=0)
         self.pitch_canvas.pack(side='top', fill='both', expand=True)
@@ -811,8 +843,13 @@ class Composer(tk.Tk):
                 ('icons', ('','','',''), 'logo_small'),
                 ('tiny', ('','','',''), 'app')):
             for button, caption in zip(self._action_buttons,captions):
-                button.configure(text=caption, font=self._pixel_font('action', mode != 'wide'), padx=2)
+                button.configure(font=self._pixel_font('action', mode != 'wide'), padx=2)
+                self._caption(button, caption, button._icon)
             self.brand_title_label.configure(image=self._pixel(logo))
+            if logo == 'app':
+                self.brand_version_label.place_forget()
+            elif not self.brand_version_label.winfo_manager():
+                self.brand_version_label.place(relx=1, x=-1, y=0, anchor='ne')
             needed = sum(b.winfo_reqwidth()+7 for b in self._header_buttons) + self.brand_title_label.winfo_reqwidth() + self.font_button.winfo_reqwidth() + 30
             if needed <= width or mode == 'tiny':
                 self._header_layout_mode = mode
@@ -827,7 +864,7 @@ class Composer(tk.Tk):
             self._accessory_scale = scale
             self._sync_theme_buttons()
             if hasattr(self, 'mixer_button'):
-                self.mixer_button.configure(image=self._pixel('mixer', scale))
+                self._caption(self.mixer_button, self.mixer_button.cget('text'), self._pixel('mixer', scale))
         wrapped = width < self.transport_left.winfo_reqwidth()+self.transport_right.winfo_reqwidth()+14
         if wrapped == self._transport_wrapped:
             return
@@ -1239,6 +1276,9 @@ class Composer(tk.Tk):
         n = Note(id=self._new_note_id(), start=snapped, length=length,
                  pitch=pitch, velocity=self.velocity_var.get())
         t.notes.append(n)
+        if t.gm_source == 'empty':
+            t.gm_source = 'program'
+            self._update_tracks()
         self.selected_note_id = n.id
         self.editor_drag = {"note": n, "track": t, "mode": "resize" if self.mode.get() == "roll" else "new",
                             "origin_x": x, "origin_y": y, "start": n.start,
@@ -1343,7 +1383,10 @@ class Composer(tk.Tk):
         self.redraw()
 
     def _track_label(self, track):
-        return f"{track.name}  ·  Canal {track.channel+1}  ·  {len(track.notes)} notas"
+        sound = instrument_name(track)
+        caption = (track.name if track.name == sound or track.name.endswith(' · ' + sound)
+                   else f"{track.name} · {sound}")
+        return f"{caption}  ·  Canal {track.channel+1}  ·  {len(track.notes)} notas"
 
     def _update_tracks(self, refresh_mixer=True):
         values = [self._track_label(t) for t in self.project.tracks]
@@ -1359,20 +1402,13 @@ class Composer(tk.Tk):
             self.mixer_panel.set_active(self.active_track_id)
 
     def _refresh_soundfont_controls(self):
-        if not hasattr(self, "sf_filename"):
-            return
         t = self.track()
-        if t.soundfont_path:
-            name = Path(t.soundfont_path).name
-            self.sf_file_var.set(name if len(name) < 38 else name[:35] + "…")
-            self.sf_preset_var.set(f"Banco {t.sf2_bank} · Programa {t.sf2_preset}")
-            self.sf_preset_btn.configure(state="normal")
-            self.sf_clear_btn.configure(state="normal")
-        else:
-            self.sf_file_var.set("Sin SF2 · MIDI del sistema")
-            self.sf_preset_var.set("")
-            self.sf_preset_btn.configure(state="disabled")
-            self.sf_clear_btn.configure(state="disabled")
+        sound = instrument_name(t)
+        source = Path(t.soundfont_path).name if t.soundfont_path else "General MIDI"
+        self.sf_file_var.set(source)
+        self.sf_preset_var.set(instrument_detail(t))
+        self.instrument_button.configure(text=fit_text(self._instrument_font, sound, 119) + ' ▾')
+        self._instrument_tip.text = f'{instrument_detail(t)}\n{source} · Cambiar instrumento de esta pista'
 
     def get_track(self, track_id):
         return next(t for t in self.project.tracks if t.id == track_id)
@@ -1415,7 +1451,7 @@ class Composer(tk.Tk):
             return
         try:
             height = self.workspace.winfo_height()
-            if height <= 0:
+            if height <= 1:
                 return
             editor_height = max(self._editor_min_height,
                                 height - (self._saved_mixer_height or self._mixer_default_height)
@@ -1470,6 +1506,9 @@ class Composer(tk.Tk):
         visible = bool(visible)
         if user:
             self._mixer_user_toggled = True
+            if self._fit_sash_job is not None:
+                self.after_cancel(self._fit_sash_job)
+                self._fit_sash_job = None
         if visible == self.mixer_visible:
             return
         # Forget only the pane geometry, not its children. The panel is kept
@@ -1496,9 +1535,9 @@ class Composer(tk.Tk):
     def _sync_mixer_button(self):
         if self.mixer_visible:
             self.mixer_button.pack_forget()
-            self.mixer_button.configure(text='OCULTAR MIXER')
+            self._caption(self.mixer_button, 'OCULTAR MIXER', self._pixel('mixer', self._large_accessory_scale()))
         else:
-            self.mixer_button.configure(text='MOSTRAR MIXER')
+            self._caption(self.mixer_button, 'MOSTRAR MIXER', self._pixel('mixer', self._large_accessory_scale()))
             self.mixer_button.pack(side='right', padx=3, before=self.shortcuts_label)
 
     def choose_track_color(self, track_id):
@@ -1597,39 +1636,38 @@ class Composer(tk.Tk):
             self.after_idle(self._update_tracks)
 
     def choose_soundfont(self, track_id=None):
-        """Pick an .sf2 for the active track; suggest a suitable preset."""
         t = self.get_track(track_id) if track_id is not None else self.track()
-        previous = t.soundfont_path
         path = filedialog.askopenfilename(
-            title=f"Elegir SoundFont para «{t.name}»",
-            initialdir=str(Path(previous).parent) if previous else None,
-            filetypes=[("SoundFont SF2/SF3", "*.sf2 *.sf3"), ("Todos", "*.*")])
-        if not path:
-            return
+            parent=self, title=f"Elegir SoundFont para «{t.name}»",
+            initialdir=str(Path(t.soundfont_path).parent) if t.soundfont_path else None,
+            filetypes=[("SoundFont SF2/SF3", ("*.sf2", "*.sf3")), ("Todos", "*.*")])
+        if path:
+            self._select_soundfont(t, path)
+
+    def choose_sf2_preset(self, track_id=None):
+        t = self.get_track(track_id) if track_id is not None else self.track()
+        if t.soundfont_path:
+            self._select_soundfont(t, t.soundfont_path)
+
+    def _select_soundfont(self, t, path):
+        # Both steps are one transaction. Cancelling leaves the previous
+        # routing, playback and undo history intact, even on a different strip.
         try:
+            path = str(Path(path).resolve())
             presets = read_presets(path)
-            if not presets:
-                raise ValueError("No se encontraron presets en este archivo.")
+            suggested = suggested_preset(t, presets)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("SoundFont inválida", str(exc))
+            messagebox.showerror("SoundFont", str(exc), parent=self)
             return
-        # Prefer the original GM program or the current SF2 choice, otherwise
-        # take the first real preset. Drum tracks prefer SF2 bank 128.
-        candidates = ([(t.sf2_bank, t.sf2_preset)] if previous else []) + [
-            (128 if t.program == -1 else 0, max(0, t.program))]
-        chosen = next((p for bank, num in candidates for p in presets
-                       if p.bank == bank and p.program == num), None)
-        if chosen is None:
-            chosen = next((p for p in presets if p.bank == (128 if t.program == -1 else 0)), presets[0])
+        preset = pick_instrument(self, t, Path(path).name, presets, suggested)
+        if preset is None or (path, preset.bank, preset.program, preset.name) == (
+                t.soundfont_path, t.sf2_bank, t.sf2_preset, t.sf2_name):
+            return
         self.stop_play()
         self.push_undo()
-        t.soundfont_path = str(Path(path).resolve())
-        t.sf2_bank = chosen.bank
-        t.sf2_preset = chosen.program
-        self._mark_dirty()
-        self._refresh_soundfont_controls()
-        self.refresh_mixer()
-        self.status_var.set(f"{t.name}: {Path(path).name} · {chosen.display} · Escucha con FluidSynth")
+        t.soundfont_path = path
+        t.sf2_bank, t.sf2_preset, t.sf2_name = preset.bank, preset.program, preset.name
+        self._instrument_changed(t)
 
     def clear_soundfont(self, track_id=None):
         t = self.get_track(track_id) if track_id is not None else self.track()
@@ -1637,73 +1675,43 @@ class Composer(tk.Tk):
             return
         self.stop_play()
         self.push_undo()
-        t.soundfont_path = ""
-        t.sf2_bank = 0
-        t.sf2_preset = 0
-        self._mark_dirty()
-        self._refresh_soundfont_controls()
-        self.refresh_mixer()
-        self.status_var.set(f"{t.name}: vuelve a utilizar la salida MIDI del sistema.")
+        t.soundfont_path = t.sf2_name = ""
+        t.sf2_bank = t.sf2_preset = 0
+        self._instrument_changed(t)
 
-    def choose_sf2_preset(self, track_id=None):
+    def choose_instrument(self, track_id=None):
+        """Edit the current strip. The toolbar shortcuts still select/create tracks."""
         t = self.get_track(track_id) if track_id is not None else self.track()
-        if not t.soundfont_path:
+        if t.soundfont_path:
+            return self.choose_sf2_preset(t.id)
+        choices = [SFPreset(0, i, name) for i, name in enumerate(GM_NAMES)]
+        choices.append(SFPreset(128, 0, 'Percusión'))
+        chosen = pick_instrument(self, t, 'General MIDI', choices, choices[t.program], gm=True)
+        if chosen is None:
             return
-        try:
-            presets = read_presets(t.soundfont_path)
-        except (OSError, ValueError) as exc:
-            messagebox.showerror("SoundFont", str(exc))
+        program = -1 if chosen.bank == 128 else chosen.program
+        if t.program == program and t.gm_source == "program":
             return
-        dlg = tk.Toplevel(self)
-        dlg.title(f"Preset SoundFont · {t.name}")
-        dlg.configure(bg=self.theme_paint(WHITE))
-        dlg.geometry("490x445")
-        dlg.minsize(340, 290)
-        dlg.transient(self)
-        dlg.grab_set()
-        tk.Label(dlg, text=Path(t.soundfont_path).name, bg=WHITE, fg=TEXT,
-                 font=("Segoe UI Semibold", 12), anchor="w").pack(fill="x", padx=16, pady=(14, 4))
-        tk.Label(dlg, text="Selecciona el banco y el sonido que quieres usar en esta pista:",
-                 bg=WHITE, fg=MUTED, anchor="w").pack(fill="x", padx=16, pady=(0, 10))
-        line = tk.Frame(dlg, bg=WHITE)
-        line.pack(fill="both", expand=True, padx=16)
-        sb = ttk.Scrollbar(line, orient="vertical")
-        sb.pack(side="right", fill="y")
-        lb = tk.Listbox(line, yscrollcommand=sb.set, font=("Consolas", 11),
-                        selectmode="browse", bg="#f5f8fc", fg=TEXT, selectbackground="#cbdfff",
-                        selectforeground=TEXT, relief="flat", activestyle="none")
-        lb.pack(fill="both", expand=True)
-        sb.configure(command=lb.yview)
-        for preset in presets:
-            lb.insert("end", preset.display)
-        initial = next((ix for ix, p in enumerate(presets)
-                        if (p.bank, p.program) == (t.sf2_bank, t.sf2_preset)), 0)
-        if presets:
-            lb.selection_set(initial)
-            lb.see(initial)
-
-        def apply(event=None):
-            selection = lb.curselection()
-            if not selection:
+        channel = t.channel
+        if program == -1:
+            channel = 9
+        elif channel == 9:
+            busy = {other.channel for other in self.project.tracks if other is not t and other.notes}
+            channel = next((c for c in range(16) if c != 9 and c not in busy), None)
+            if channel is None:
+                messagebox.showwarning('Instrumento', 'No queda un canal melódico disponible.', parent=self)
                 return
-            preset = presets[selection[0]]
-            if (preset.bank, preset.program) != (t.sf2_bank, t.sf2_preset):
-                self.stop_play()
-                self.push_undo()
-                t.sf2_bank, t.sf2_preset = preset.bank, preset.program
-                self._mark_dirty()
-                self._refresh_soundfont_controls()
-                self.refresh_mixer()
-                self.status_var.set(f"{t.name} · {preset.display}")
-            dlg.destroy()
-        buttons = tk.Frame(dlg, bg=WHITE)
-        buttons.pack(fill="x", padx=16, pady=12)
-        self._button(buttons, "Aplicar preset", apply, primary=True).pack(side="right", padx=3)
-        self._button(buttons, "Cancelar", dlg.destroy).pack(side="right", padx=3)
-        apply_widget_tree(dlg, self.theme_name)
-        lb.bind("<Double-Button-1>", apply)
-        lb.bind("<Return>", apply)
-        lb.focus_set()
+        self.stop_play()
+        self.push_undo()
+        t.program, t.channel = program, channel
+        t.midi_bank = t.drum_kit = 0
+        t.gm_source = "program"
+        self._instrument_changed(t)
+
+    def _instrument_changed(self, track):
+        self._mark_dirty()
+        self._update_tracks()
+        self.status_var.set(f"{track.name} · {instrument_detail(track)}")
 
     def refresh_mixer(self):
         if self.mixer_panel is not None and self.mixer_panel.winfo_exists():
@@ -1712,7 +1720,8 @@ class Composer(tk.Tk):
     def _refresh_preset_highlight(self):
         if not hasattr(self, "preset_buttons"):
             return
-        selected = self.track().program
+        track = self.track()
+        selected = None if track.soundfont_path or (track.gm_source == 'empty' and not track.notes) else track.program
         for btn, prog in self.preset_buttons:
             palette = DARK if self.theme_name == 'dark' else LIGHT
             active = prog == selected
@@ -1738,12 +1747,13 @@ class Composer(tk.Tk):
     def _new_channel(self, percussion=False):
         if percussion:
             return 9
-        used = {t.channel for t in self.project.tracks if t.channel != 9}
+        used = {t.channel for t in self.project.tracks if t.channel != 9 and t.gm_source != 'empty'}
         return next((ch for ch in range(16) if ch not in used and ch != 9), None)
 
     def choose_preset(self, program, name):
         for t in self.project.tracks:
-            if t.program == program:
+            if (t.program == program and not t.soundfont_path and
+                    (t.gm_source != 'empty' or t.notes)):
                 self.active_track_id = t.id
                 self.selected_note_id = None
                 self._update_tracks()
@@ -1767,6 +1777,9 @@ class Composer(tk.Tk):
             t.soundfont_path = source.soundfont_path
             t.sf2_bank = source.sf2_bank
             t.sf2_preset = source.sf2_preset
+            t.sf2_name = source.sf2_name
+            t.midi_bank = source.midi_bank
+            t.drum_kit = source.drum_kit
         self.track_id_counter += 1
         self.project.tracks.append(t)
         self.active_track_id = t.id
@@ -1819,7 +1832,7 @@ class Composer(tk.Tk):
 
     def _update_title(self):
         name = os.path.basename(self.project_path) if self.project_path else "Sin título"
-        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.18")
+        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.20")
 
     def push_undo(self):
         self.undo_stack.append((copy.deepcopy(self.project), self.active_track_id))
@@ -1907,8 +1920,12 @@ class Composer(tk.Tk):
             self._update_title()
             self.canvas.xview_moveto(0)
             notes = sum(len(t.notes) for t in project.tracks)
-            self.status_var.set(f"Importado: {os.path.basename(path)} · {len(project.tracks)} pistas, {notes} notas" +
-                                (" · Aviso: los eventos MIDI avanzados no se conservan" if not self.project_path else ""))
+            default_count = sum(t.gm_source == 'default' and bool(t.notes) for t in project.tracks)
+            info = f"{os.path.basename(path)} · {len(project.tracks)} pistas · {notes} notas"
+            if not self.project_path:
+                info += f" · Piano predeterminado en {default_count} pista(s)" if default_count else ""
+                info += " · Algunos eventos MIDI avanzados se omiten"
+            self.status_var.set(info)
         except Exception as exc:
             messagebox.showerror("No se pudo abrir", str(exc))
 
@@ -2102,8 +2119,8 @@ class Composer(tk.Tk):
         self.play_channels, self.channel_conflicts = plan_windows_channels(self.project.tracks)
         self._apply_all_mix()
         ch = self.play_channels.get(t.id, 9 if t.program == -1 else t.channel)
-        if ch != 9:
-            self.audio.send(0xC0 | ch, t.program)
+        for message in program_messages(t, ch, reset_bank=True):
+            self.audio.send(*message)
         self.audio.send(0x90 | ch, pitch, velocity)
         self.after(155, lambda ch=ch, p=pitch: self.audio.send(0x80 | ch, p))
 
@@ -2150,7 +2167,7 @@ class Composer(tk.Tk):
         release_seconds = 1.3 if any(t.reverb > 0 for t in self.project.tracks) else 0.3
         self.play_total = total_end + int(release_seconds * self.play_bpm * PPQ / 60)
         self.playhead_tick = 0
-        self.play_btn.configure(text="Pausar")
+        self._caption(self.play_btn, 'Pausar', self._pixel('play'))
         if system_tracks and self.audio.handle is None:
             self.status_var.set("Reproduciendo SF2; pistas sin SF2 no sonarán: falta salida MIDI Windows")
         elif any(t.solo and not t.notes for t in self.project.tracks):
@@ -2171,8 +2188,9 @@ class Composer(tk.Tk):
         if kind == 'program':
             if not track.soundfont_path and is_audible(track, self.project.tracks):
                 ch = self.play_channels.get(track_id)
-                if ch is not None and ch != 9:
-                    self.audio.send(0xC0 | ch, d1)
+                if ch is not None:
+                    for message in program_messages(track, ch, reset_bank=True):
+                        self.audio.send(*message)
         elif kind == 'on':
             if not is_audible(track, self.project.tracks) or track.volume <= 0:
                 return
@@ -2182,8 +2200,9 @@ class Composer(tk.Tk):
                 channel = self.play_channels.get(track_id)
                 if channel is None or self.audio.handle is None:
                     return
-                if channel in self.channel_conflicts and track.program != -1:
-                    self.audio.send(0xC0 | channel, track.program)
+                if channel in self.channel_conflicts:
+                    for message in program_messages(track, channel, reset_bank=True):
+                        self.audio.send(*message)
                 self.audio.send(0x90 | channel, d1, d2)
             key = (track_id, d1)
             self.active_notes[key] = self.active_notes.get(key, 0) + 1
@@ -2274,7 +2293,7 @@ class Composer(tk.Tk):
                 self.audio.all_off()
                 self.sf_audio.all_off()
                 self.active_notes = {}
-            self.play_btn.configure(text="Reproducir")
+            self._caption(self.play_btn, 'Reproducir', self._pixel('play'))
             self.status_var.set("Reproducción detenida")
         self.active_notes = {}
         self.activity_peaks = {}

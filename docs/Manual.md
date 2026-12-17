@@ -1,25 +1,43 @@
-# DoMIDICOMP v0.18 — Manual breve
+# DoMIDICOMP v0.20
 
-La v0.18 conserva las funciones musicales y el sistema de distribución de la v0.17, con una interfaz renovada. En la edición final de Windows, abre el instalador offline o extrae la edición portable. El código y las herramientas de compilación se distribuyen aparte.
+## Reconocer los instrumentos de un MIDI
 
-## Componer y editar
+Abre un archivo MIDI tipo 0 o 1 con división PPQ. El nombre del instrumento aparece bajo **INSTRUMENTOS** y en la segunda línea de cada pista del mixer. El número del programa se muestra de 000 a 127. En listas que empiezan en 1, suma uno a ese número.
 
-- Usa Nuevo, Abrir y Guardar para proyectos `.mcp`; Abrir también importa MIDI. El editor sencillo Mario Paint y Piano Roll comparten las notas y la subdivisión de cuadrícula.
-- Selecciona un instrumento, crea una pista y coloca notas en la cuadrícula. Ajusta duración, velocidad, BPM, compás y zoom. Smart Scale permite resaltar y ajustar notas a la escala de la pista activa.
-- El Mixer inferior permite ajustar volumen, panorama, reverb, eco MIDI, Mute, Solo, color y SoundFont por pista. Desplázalo horizontalmente si las pistas no caben; ajusta su altura arrastrando el separador.
-- Los indicadores de actividad son estimaciones MIDI, no medidores de audio real. El Delay es eco de notas MIDI, no un efecto DSP de audio.
+- La aplicación interpreta los mensajes de cambio de programa y selección de banco. Los 16 iconos son accesos rápidos al catálogo de 128 programas General MIDI. El canal 10 se interpreta como percusión.
+- Cuando un canal cambia de instrumento, el mixer agrupa las notas según el sonido que tenían al comenzar. Si vuelve al mismo sonido, reutiliza la pista. Puede asignar otro canal de salida libre a los instrumentos separados.
+- Si falta el programa, busca un nombre reconocible en los metadatos de instrumento o de pista. Si no puede identificarlo, indica **Piano acústico (predet.)**. Las pistas vacías o de dirección sin programa aparecen como **Sin instrumento**.
+- El nombre editable de la pista es independiente del sonido. Puedes llamar a una pista «Melodía» y conservar «Clarinete» como instrumento. Pasa el ratón sobre el sonido para consultar los datos completos.
+- Pulsa el nombre bajo **INSTRUMENTOS** para cambiar la pista activa, o el de una pista del mixer para cambiar solo esa pista. En General MIDI puedes buscar en español o en inglés. Los iconos de la barra superior siguen seleccionando o creando pistas.
+
+**Prueba rápida.** Abre `ejemplos/Instrumentos_v020.mid`. Sus cinco canales originales producen seis pistas. Escucha cómo el oboe toma el relevo del clarinete al comenzar el quinto compás. Las otras pistas son marimba, violonchelo, caja de música y percusión.
+
+## Elegir un sonido de una SoundFont
+
+1. Pulsa **SF2** en la pista que quieres cambiar y abre un archivo SF2 o SF3 compatible. La aplicación propone un sonido del propio archivo según la selección anterior o el instrumento MIDI.
+2. En **Elegir instrumento**, busca un nombre o programa, elige un banco o escribe una combinación como `128:008`. Los nombres de los sonidos aparecen tal como figuran en la SoundFont. Un mismo programa puede sonar distinto en dos bancos.
+3. Pulsa **Aplicar**, haz doble clic en una fila o confirma con Intro. **Cancelar** o Esc conserva la configuración anterior. Ctrl+Z deshace el cambio de archivo e instrumento en un solo paso.
+4. Usa **Preset** o el nombre del sonido para elegir otro instrumento del mismo archivo. **GM** recupera el programa MIDI de la pista.
+
+Guarda el proyecto en `.mcp` para conservar la ruta de la SoundFont, su banco y el instrumento elegido. Si trasladas el proyecto, lleva también sus bancos externos. El formato MIDI conserva el programa General MIDI de referencia. Para compartir el sonido concreto de la SoundFont, exporta audio.
+
+## Componer y mezclar
+
+- Ambos editores comparten las notas y la subdivisión de la cuadrícula. Ajusta duración, velocidad, BPM, compás y zoom. Smart Scale permite resaltar y ajustar notas a la escala de la pista activa.
+- Selecciona una pista por su número, cambia su color con el círculo y edita su nombre en el recuadro. El volumen vertical y los indicadores de actividad MIDI están a la izquierda. A la derecha tienes Mute, Solo, PAN, REV, ECO y COLA. Delay produce repeticiones de notas MIDI.
+- Las pistas mantienen el tamaño de 204 × 264 píxeles y el área intermedia libre. Ctrl+M muestra u oculta el mixer. Arrastra la separación para cambiar la altura. Si falta espacio, usa la barra vertical para llegar a Delay.
+- En la salida MIDI de Windows hay 15 canales melódicos y uno de percusión. Cuando se comparten canales, los controles de mezcla y los timbres simultáneos pueden interferir. Las variaciones de bancos específicos de otros fabricantes dependen del sintetizador.
 
 ## Exportar
 
-Pulsa Exportar o Ctrl+Mayús+S y elige MIDI, WAV, MP3 o FLAC. WAV es PCM estéreo 44,1 kHz/16 bits; MP3 es 320 kb/s; FLAC es sin pérdida. La exportación usa FluidSynth y el banco GM incluido cuando una pista no tiene SF2 propia; las SoundFonts personalizadas tienen prioridad. El timbre GM puede diferir del sintetizador WinMM. Se respetan volumen, panorama, reverb, eco, Mute y Solo. Los formatos comprimidos necesitan FFmpeg, incluido en el paquete final. Se añaden tres segundos de cola al audio; no hay normalización automática. Los eventos MIDI avanzados no importados no se recuperan al exportar.
+Pulsa **Exportar** o Ctrl+Mayús+S y elige MIDI, WAV, MP3 o FLAC. WAV es PCM estéreo de 44,1 kHz y 16 bits. MP3 usa 320 kb/s y FLAC comprime sin pérdida. La exportación de audio usa FluidSynth y el banco GM disponible para pistas sin SoundFont propia. Si el banco no contiene una variación solicitada se usa el sonido GM base. El timbre puede diferir de la salida de Windows.
 
-## Archivos
+El audio respeta volumen, panorama, reverb, eco, Mute y Solo. Incluye tres segundos de cola. La importación conserva el primer tempo y el primer compás. El editor no reproduce toda la automatización ni los mensajes exclusivos de fabricantes.
 
-`DoMIDICOMP.exe` debe permanecer junto a `recursos/` (intérprete integrado, interfaz y banco GM) y `runtime/` (FluidSynth y FFmpeg). `ejemplos/` contiene una composición MIDI y su proyecto. La edición instalada guarda el tema en el perfil de usuario; la portable lo guarda en `config/preferences.json` si la carpeta permite escritura. Las SoundFonts externas conservan sus rutas originales; vuelve a asignarlas si cambias de equipo.
+## Tipografías y archivos
 
-## Apariencia Pixel Art (v0.18)
+Los rótulos pixel art aparecen al abrir el programa, sin descargas. Qager se usa en las acciones, Qaroxe en los encabezados, Tiny Islanders en los modos de edición y Wayfarer's Toy Box en la versión. El programa contiene los rótulos completos renderizados para esta interfaz de uso personal. Conserva los textos editables y los datos de las pistas en fuentes del sistema.
 
-- Los 14 iconos originales conservan sus PNG nativos. Tk crea versiones 2× con `PhotoImage.zoom(2, 2)` (Nearest Neighbor entero, sin suavizado). Los nueve iconos de 32 px de acciones, edición y zoom se muestran a 64 px. Luna, sol y Mixer tienen versiones 96 px en ventanas amplias (desde 1500×800); en espacios más reducidos y en el navegador interno del Mixer se conservan a 48 px para no sacrificar el editor. Windows puede aplicar un escalado final fraccionario al escritorio.
-- Los 16 instrumentos mantienen sus cuadros uniformes, con tonos azules más claros, texto oscuro y borde de selección contrastado. Los nombres, campos editables, notas, BPM y faders conservan tipografía convencional.
-- Botón **Aa** en la barra superior (o Ctrl+Mayús+F): selecciona los cuatro ZIP originales (`qager-font.zip`, `qaroxe-font.zip`, `tiny-islanders-font.zip`, `wayfarers-toy-box-font.zip`) y reinicia DoMIDICOMP. Se aplican Qager a acciones, Qaroxe a encabezados, Tiny Islanders a los modos de edición y Wayfarer's Toy Box a la versión. No se requiere Internet ni instalar fuentes en el sistema. Las fuentes Qager y Qaroxe no contienen los caracteres acentuados españoles, por lo que se reservan para etiquetas sin acentos.
-- Las fuentes adjuntas son de uso no comercial; no se redistribuyen en este kit ni en los instaladores. La importación reconoce las versiones exactas mediante SHA-256 y guarda una copia local en `ui_fonts/` junto a las preferencias (en la edición portable, `config/ui_fonts/`). Si no se importan o no pueden cargarse, se utiliza una fuente monoespaciada del sistema. Para volver a la fuente de respaldo, cierra el programa y elimina los archivos importados de esa carpeta. Respeta las licencias originales; no publiques las fuentes con el programa.
+El botón **Aa** es opcional. Si prefieres usar tus fuentes originales locales, selecciona tus ZIP o TTF y reinicia. La importación verifica sus huellas SHA-256. Para restaurar los rótulos integrados, cierra la aplicación y retira tus copias de `ui_fonts/` en la carpeta de preferencias. Las fuentes que ya estén instaladas en el sistema también pueden estar disponibles para Tk.
+
+Mantén el ejecutable junto a `recursos/` y `runtime/`. En la edición instalada las preferencias se guardan en el perfil del usuario. La edición portable usa `config/` junto al ejecutable. El banco GM y los componentes de audio vienen incluidos en los paquetes de Windows generados.

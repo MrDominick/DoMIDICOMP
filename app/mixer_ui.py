@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, font as tkfont
+from instruments import instrument_name, instrument_detail
+from instrument_picker import fit_text
 from visual_theme import ColorSlider, LIGHT, DARK, apply_widget_tree, shade, strip_palette, ToolTip, ActivityMeter
 
 NAV = '#1a2b45'
@@ -21,7 +23,10 @@ BORDER = '#d5deeb'
 
 class MixerPanel(tk.Frame):
     """Embedded panel, never a Toplevel; app owns its show/hide and pane sash."""
-    STRIP_WIDTH = 230
+    # Reference: 816 x 1056, drawn at 1/4 scale (204 x 264).
+    STRIP_WIDTH = 200
+    STRIP_HEIGHT = 260
+    STRIP_STEP = STRIP_WIDTH + 12  # 2px border on both sides + 4px grid padding
 
     def __init__(self, parent, app):
         super().__init__(parent, bg=BG, highlightbackground=BORDER, highlightthickness=1)
@@ -38,6 +43,7 @@ class MixerPanel(tk.Frame):
         self._last_range = None
         self._active_key = None
         self._toggle_state = {}
+        self._sound_font = tkfont.Font(self, family='Segoe UI', size=-10, weight='bold')
 
         # The top-level header already contains the Mixer visibility control.
         # Keep only the track navigator here, matching the compact reference UI
@@ -46,13 +52,15 @@ class MixerPanel(tk.Frame):
         nav = tk.Frame(self, bg='#d9e5f5', height=52)
         nav.pack(side='top', fill='x')
         nav.pack_propagate(False)
-        tk.Label(nav, text='PISTAS', bg='#d9e5f5', fg=TEXT,
-                 font=app._pixel_font('heading', True)).pack(side='left', padx=(12, 7))
+        self.nav_title = tk.Label(nav, text='PISTAS', bg='#d9e5f5', fg=TEXT,
+                                  font=app._pixel_font('heading', True))
+        self.nav_title.pack(side='left', padx=(12, 7))
         self.left_button = tk.Button(nav, text='◀', command=lambda: self.scroll_tracks(-1),
                   bg=WHITE, fg=TEXT, relief='flat', bd=0, width=3,
                   cursor='hand2')
         self.left_button.pack(side='left', padx=(0, 4), pady=5)
         self.hide_button = tk.Button(nav,text='OCULTAR MIXER',image=app._pixel('mixer', 1),compound='left',command=app.toggle_mixer,bg='#7626a9',fg=WHITE,activebackground='#5e1c88',activeforeground=WHITE,bd=0,font=app._pixel_font('heading', True),padx=5,pady=1,cursor='hand2')
+        self.app._caption(self.hide_button, 'OCULTAR MIXER', self.app._pixel('mixer', 1))
         self.hide_button.pack(side='right',padx=5,pady=2)
         ToolTip(self.hide_button,'Ocultar el Mixer (Ctrl+M)')
         self.nav_bar = ttk.Scrollbar(nav, orient='horizontal', command=self._xscroll)
@@ -125,7 +133,7 @@ class MixerPanel(tk.Frame):
         if args[0] == 'moveto':
             self._set_x(float(args[1]) * total)
         elif args[0] == 'scroll':
-            step = self.STRIP_WIDTH + 14 if args[2] == 'units' else max(1, self.canvas.winfo_width() - 24)
+            step = self.STRIP_STEP if args[2] == 'units' else max(1, self.canvas.winfo_width() - 24)
             self._set_x(self.canvas.canvasx(0) + int(args[1]) * step)
 
     def _on_xscroll(self, first, last):
@@ -133,7 +141,7 @@ class MixerPanel(tk.Frame):
         self._update_range()
 
     def scroll_tracks(self, step):
-        self._set_x(self.canvas.canvasx(0) + step * (self.STRIP_WIDTH + 14))
+        self._set_x(self.canvas.canvasx(0) + step * self.STRIP_STEP)
 
     def _wheel(self, event):
         if not self.canvas.winfo_ismapped():
@@ -239,16 +247,13 @@ class MixerPanel(tk.Frame):
             state = self._strip_state[tid]
             if state['index'] != index:
                 self._strip_widgets[tid].grid_configure(column=index)
-                self._strip_titles[tid][1].configure(text=f'●  {index+1:02d}')
+                self._strip_titles[tid][1].configure(text=f'{index+1:02d}')
                 state['index'] = index
-                geometry_changed = True
-            height = 253 if self.app.compact_layout else 260
-            if int(self._strip_bases[tid].cget('height')) != height:
-                self._strip_bases[tid].configure(height=height)
                 geometry_changed = True
             meta = f'Ch {t.channel+1} · {len(t.notes)} notas'
             if state['meta'].cget('text') != meta:
                 state['meta'].configure(text=meta)
+            self._refresh_instrument(t)
             if state['model_name'] != t.name:
                 state['name'].set(t.name)
                 state['model_name'] = t.name
@@ -281,8 +286,7 @@ class MixerPanel(tk.Frame):
             if t is None:
                 continue
             pal = strip_palette(t.color,self.app.theme_name)
-            outer.configure(bg=pal['border'], highlightthickness=1,
-                            highlightbackground='#f4f8ff' if tid==track_id and self.app.theme_name=='dark' else '#263e62' if tid==track_id else pal['border'])
+            outer.configure(bg=pal['border'] if tid == track_id else pal['inactive_border'])
 
     def ensure_visible(self, track_id):
         """Reveal a track selected with the editor's top track combobox."""
@@ -308,12 +312,12 @@ class MixerPanel(tk.Frame):
             active = bool(getattr(t, field))
             color = '#ca5556' if field == 'mute' else '#bb8b28'
             pal = strip_palette(t.color,self.app.theme_name)
-            inactive_bg = pal['head']
-            inactive_fg = pal['text']
+            inactive_bg = pal['control']
+            inactive_fg = pal['control_text']
             key = (active, inactive_bg, inactive_fg)
             if self._toggle_state.get((tid, field)) != key:
                 button.configure(bg=color if active else inactive_bg,
-                                 fg=WHITE if active else inactive_fg)
+                                 fg='#101712' if active else inactive_fg)
                 self._toggle_state[(tid, field)] = key
 
     def focus_track(self, track_id):
@@ -325,102 +329,127 @@ class MixerPanel(tk.Frame):
         self.set_active(track_id)
         self.app.redraw()
 
+    def _refresh_instrument(self, track):
+        state = self._strip_state[track.id]
+        name = instrument_name(track)
+        detail = instrument_detail(track)
+        key = (name, detail, track.soundfont_path)
+        if state.get('instrument') == key:
+            return
+        state['instrument'] = key
+        source = Path(track.soundfont_path).name if track.soundfont_path else 'General MIDI'
+        display = name
+        if not track.soundfont_path and track.gm_source != 'empty':
+            number = track.drum_kit if track.program == -1 else track.program
+            display = f'{number:03d} · {name}'
+        label = fit_text(self._sound_font, display, 84 if track.soundfont_path else 122)
+        state['sf_label'].configure(text=label+' ▾')
+        state['sf_tip'].text = f'{detail}\n{source} · Cambiar instrumento'
+
     def _create_strip(self, ix, t):
+        """Fixed integer geometry, with an intentionally empty expansion area.
+
+        Real widgets retain focus, keyboard interaction, tooltips and model
+        callbacks. The outer canvas still handles the dock's scroll/resize.
+        """
         tid = t.id
-        selected = tid == self.app.active_track_id
-        outer = tk.Frame(self.inner, bg=t.color if selected else BORDER, padx=2, pady=2)
+        outer = tk.Frame(self.inner, bg=t.color, padx=2, pady=2, bd=0)
         outer.grid(row=0, column=ix, sticky='n', padx=4, pady=4)
-        strip_height = 253 if self.app.compact_layout else 260
-        volume_length = 88
-        base = tk.Frame(outer, bg=WHITE, width=self.STRIP_WIDTH, height=strip_height)
+        base = tk.Frame(outer, bg=WHITE, width=self.STRIP_WIDTH, height=self.STRIP_HEIGHT, bd=0)
         base.pack()
         base.pack_propagate(False)
         self._strip_widgets[tid] = outer
         self._strip_bases[tid] = base
         state = self._strip_state[tid] = dict(index=ix, sf=t.soundfont_path, sliders={}, palette=None, model_name=t.name)
+        # Pixel units, not point sizes, keep the proportions independent of Tk DPI.
+        normal = ('Segoe UI', -9)
+        strong = ('Segoe UI', -10, 'bold')
+        family = self.app.typography.active.get('Qaroxe')
+        pixel = (family, -8) if family else normal
+        def label(parent, text, x, y, w, h, font=normal, anchor='w', role='text'):
+            widget = tk.Label(parent, text=text, font=font, anchor=anchor, bd=0, padx=0, pady=0)
+            widget._strip_role = role
+            widget.place(x=x,y=y,width=w,height=h)
+            return widget
+        def button(parent, text, callback, x, y, w, h, role='control', font=strong):
+            widget = tk.Button(parent, text=text, command=callback, font=font, bd=0,
+                               relief='flat', overrelief='flat', highlightthickness=1,
+                               padx=0, pady=0, cursor='hand2', takefocus=1)
+            widget._strip_role = role
+            widget.place(x=x,y=y,width=w,height=h)
+            return widget
 
-        title = tk.Frame(base, bg='#e2edff' if selected else '#f1f5fa', height=24)
-        title.pack(fill='x')
-        title.pack_propagate(False)
-        title_btn = tk.Button(title, text=f'●  {ix+1:02d}', command=lambda id=tid: self.focus_track(id),
-                              bg=title['bg'], fg=t.color, relief='flat', bd=0, cursor='hand2',
-                              font=('Segoe UI Semibold', 9))
-        title_btn.pack(side='left', padx=2)
-        color_btn = tk.Button(title,text='■',command=lambda id=tid:self.app.choose_track_color(id),font=('Segoe UI',9),bd=0,relief='flat',cursor='hand2')
+        title = tk.Frame(base, height=18, bd=0)
+        title.place(x=0,y=0,width=200,height=18)
+        color_btn = button(title, '', lambda id=tid:self.app.choose_track_color(id), 3, 2, 12, 14, 'dot')
         color_btn._color_picker = True
-        color_btn.pack(side='left')
         ToolTip(color_btn,'Cambiar el color de esta pista y sus notas')
+        title_btn = button(title, f'{ix+1:02d}', lambda id=tid:self.focus_track(id), 15, 0, 23, 18, 'head_button')
+        title_btn.configure(anchor='w')
+        ToolTip(title_btn,'Seleccionar esta pista')
         self._strip_titles[tid] = (title, title_btn)
-        state['meta'] = tk.Label(title, text=f'Ch {t.channel+1} · {len(t.notes)} notas',
-                 bg=title['bg'], fg=MUTED, font=('Segoe UI', 8))
-        state['meta'].pack(side='right', padx=6)
+        state['dot'] = color_btn
+        state['meta'] = label(title, f'Ch {t.channel+1} · {len(t.notes)} notas', 40,0,154,18,anchor='e',role='muted')
+        state['meta'].bind('<Button-1>', lambda e,id=tid:self.focus_track(id))
+        title.bind('<Button-1>', lambda e,id=tid:self.focus_track(id))
 
         name = state['name'] = tk.StringVar(value=t.name)
         entry = tk.Entry(base, textvariable=name, relief='flat', bd=0,
-                         highlightbackground=BORDER, highlightthickness=1,
-                         font=('Segoe UI Semibold', 9), fg=TEXT, bg='#ffffff')
-        entry.pack(fill='x', padx=7, pady=(5, 3), ipady=2)
+                         highlightthickness=1, font=('Segoe UI', -11, 'bold'))
+        entry.place(x=4,y=22,width=192,height=19)
         entry.bind('<Return>', lambda e, id=tid, v=name: self._rename(id, v.get(), e.widget))
         entry.bind('<FocusOut>', lambda e, id=tid, v=name: self._rename(id, v.get(), e.widget))
+        state['entry'] = entry
 
-        sfrow = tk.Frame(base, bg=WHITE)
-        sfrow.pack(fill='x', padx=7)
-        sfname = Path(t.soundfont_path).name if t.soundfont_path else 'GM · Windows (compartido)'
-        self._text(sfrow, sfname[:22] + ('…' if len(sfname)>22 else ''), TEXT,
-                   size=8, anchor='w').pack(side='left', fill='x', expand=True)
-        self._button(sfrow, 'SF2', lambda id=tid: self.app.choose_soundfont(id), True).pack(side='right', padx=(3, 0))
+        sf_label = button(base, '', lambda id=tid: self.app.choose_instrument(id),
+                          6, 45, 101 if t.soundfont_path else 139, 18, 'sound', self._sound_font)
+        sf_label.configure(anchor='w')
+        state['sf_label'] = sf_label
+        state['sf_tip'] = ToolTip(sf_label, '')
+        self._refresh_instrument(t)
         if t.soundfont_path:
-            self._button(sfrow, '×', lambda id=tid: self.app.clear_soundfont(id)).pack(side='right', padx=1)
-            self._button(sfrow, 'Preset', lambda id=tid: self.app.choose_sf2_preset(id)).pack(side='right', padx=1)
-        else:
-            self._text(sfrow, 'GM', size=8).pack(side='right', padx=3)
+            preset = button(base,'Preset',lambda id=tid:self.app.choose_sf2_preset(id),109,46,36,18,font=normal)
+            state['preset'] = preset
+            ToolTip(preset,'Elegir el preset de esta SoundFont')
+        gm = button(base,'GM',lambda id=tid:self.app.clear_soundfont(id),148,46,24,18,'gm')
+        sf2 = button(base,'SF2',lambda id=tid:self.app.choose_soundfont(id),172,46,24,18,'sf2')
+        state['gm'],state['sf2'] = gm,sf2
+        ToolTip(gm,'Volver al sintetizador General MIDI del sistema')
+        ToolTip(sf2,'Elegir o cambiar la SoundFont de esta pista')
+        if not t.soundfont_path:
+            gm.configure(state='disabled')
 
-        # Compact control strip: volume vertical, pan/reverb/delay on the right.
-        control = tk.Frame(base, bg=WHITE)
-        control.pack(fill='x', padx=7, pady=(4, 0))
-        left = tk.Frame(control, bg=WHITE, width=54)
-        left.pack(side='left', fill='y')
-        self._text(left, 'VOL', TEXT, True, 8).pack()
-        fader_row = tk.Frame(left,bg=WHITE)
-        fader_row.pack()
-        self._scale(fader_row, tid, 'volume', t.volume, 0, 127, length=volume_length, vertical=True)
-        meter = ActivityMeter(fader_row)
-        meter.pack(side='left',padx=(1,0))
+        # Volume box and independent L/R MIDI activity columns.
+        volbox = tk.Frame(base, bd=0, highlightthickness=1)
+        volbox._strip_role = 'volume_box'
+        volbox.place(x=7,y=64,width=25,height=95)
+        label(volbox,'VOL',1,0,21,12,font=pixel,anchor='center')
+        self._scale(volbox, tid, 'volume', t.volume, 0, 127, length=68, vertical=True)
+        meter = ActivityMeter(base)
+        meter.place(x=41,y=64,width=19,height=95)
         self._meters[tid]=meter
+        for field, letter, x in (('mute','M',68),('solo','S',100)):
+            btn = button(base,letter,lambda id=tid,f=field:self._toggle(id,f),x,64,24,24)
+            self._toggle_buttons[(tid,field)] = btn
+            ToolTip(btn,'Silenciar pista' if field=='mute' else 'Escuchar esta pista en Solo')
+        for i,(field,caption,maximum) in enumerate((('pan','PAN',127),('reverb','REV',127),('delay_mix','ECO',100),('delay_feedback','COLA',85))):
+            self._mini_slider(base,tid,field,caption,getattr(t,field),0,maximum,89+i*19,pixel)
 
-        right = tk.Frame(control, bg=WHITE)
-        right.pack(side='left', fill='both', expand=True, padx=(4, 0))
-        toggles = tk.Frame(right, bg=WHITE)
-        toggles.pack(fill='x', pady=(0, 1))
-        for field, letter, color in (('mute', 'M', '#ca5556'), ('solo', 'S', '#bb8b28')):
-            active = getattr(t, field)
-            btn = tk.Button(toggles, text=letter, command=lambda id=tid, f=field: self._toggle(id, f),
-                            bg=color if active else ('#314863' if self.app.theme_name == 'dark' else '#eaf0f8'),
-                            fg=WHITE if active else ('#f0f5ff' if self.app.theme_name == 'dark' else TEXT),
-                            relief='flat', bd=0, width=3, font=('Segoe UI Semibold', 8),
-                            cursor='hand2')
-            btn.pack(side='left', padx=(0, 3))
-            self._toggle_buttons[(tid, field)] = btn
-        self._mini_slider(right, tid, 'pan', 'PAN', t.pan, 0, 127)
-        self._mini_slider(right, tid, 'reverb', 'REV', t.reverb, 0, 127)
-        self._mini_slider(right, tid, 'delay_mix', 'ECO', t.delay_mix, 0, 100)
-        self._mini_slider(right, tid, 'delay_feedback', 'COLA', t.delay_feedback, 0, 85)
-
-        delayrow = tk.Frame(base, bg=WHITE)
-        delayrow.pack(fill='x', padx=8, pady=(4, 1))
-        self._text(delayrow, 'Delay:', TEXT, size=8).pack(side='left')
+        # Bottom anchored footer, leaving the middle empty for future controls.
+        label(base,'Delay:',7,241,28,14,font=normal)
         division = state['division'] = tk.StringVar(value=t.delay_division)
-        combo = ttk.Combobox(delayrow, textvariable=division, state='readonly', width=6,
-                             font=('Segoe UI', 8), values=('Off', '1/16', '1/8', '1/4', '1/2'))
-        combo.pack(side='left', padx=(5, 0))
-        combo.bind('<<ComboboxSelected>>', lambda e, id=tid, v=division:
-                   self.app.set_track_mix(id, 'delay_division', v.get()))
-        self._text(delayrow, 'eco MIDI', size=8).pack(side='right')
-
+        style_name = f'Mixer{tid}.TCombobox'
+        combo = ttk.Combobox(base,textvariable=division,state='readonly',font=normal,
+                             values=('Off','1/16','1/8','1/4','1/2'),style=style_name)
+        combo.place(x=36,y=241,width=46,height=14)
+        combo.bind('<<ComboboxSelected>>',lambda e,id=tid,v=division:self.app.set_track_mix(id,'delay_division',v.get()))
+        state['combo'] = combo
+        label(base,'eco MIDI',145,245,49,14,anchor='e',role='muted')
         self._bind_wheel_tree(outer)
 
     def apply_theme(self, theme):
         apply_widget_tree(self, theme)
+        self.app._caption(self.nav_title, 'PISTAS', color=self.app.theme_paint(TEXT))
         self.hide_button.configure(bg='#7626a9',fg='#ffffff',activeforeground='#ffffff')
         tracks = {t.id:t for t in self.app.project.tracks}
         for tid in self._strip_bases:
@@ -434,26 +463,61 @@ class MixerPanel(tk.Frame):
         base = self._strip_bases[tid]
         pal = strip_palette(t.color, theme)
         title, _ = self._strip_titles[tid]
-        self._strip_state[tid]['palette'] = (t.color, theme)
-        for field in ('mute', 'solo'):
-            self._toggle_state.pop((tid, field), None)
+        state = self._strip_state[tid]
+        state['palette'] = (t.color, theme)
+        for field in ('mute','solo'):
+            self._toggle_state.pop((tid,field),None)
         def recolor(w, is_head=False):
-            is_head=is_head or w is title
+            is_head = is_head or w is title
+            role = getattr(w,'_strip_role','text')
             if isinstance(w,ColorSlider):
                 w.theme=theme; w.set_strip_palette(pal);return
             if isinstance(w,ActivityMeter):
-                w.set_palette(pal['base']);return
-            if isinstance(w,tk.Entry) and not isinstance(w,ttk.Widget):
-                w.configure(bg=pal['entry'],fg=pal['entry_text'],insertbackground=pal['entry_text'],highlightbackground=pal['border']);return
+                w.set_palette(pal['base'],pal['trough'],pal['text']);return
+            if isinstance(w,ttk.Combobox):
+                style = ttk.Style(w)
+                style.configure(w.cget('style'),padding=0,arrowsize=8,
+                                foreground=pal['text'],fieldbackground=pal['base'],
+                                background=pal['control'],bordercolor=pal['line'],
+                                lightcolor=pal['line'],darkcolor=pal['line'],arrowcolor=pal['text'])
+                style.map(w.cget('style'),fieldbackground=[('readonly',pal['base'])],
+                          foreground=[('readonly',pal['text'])],selectbackground=[('readonly',pal['base'])],
+                          selectforeground=[('readonly',pal['text'])])
+                return
+            if isinstance(w,tk.Entry):
+                w.configure(bg=pal['entry'],fg=pal['entry_text'],insertbackground=pal['entry_text'],
+                            highlightbackground=pal['line'],highlightcolor=pal['border']);return
             if isinstance(w,(tk.Frame,tk.Label,tk.Button)):
-                bg=pal['head'] if is_head or isinstance(w,tk.Button) else pal['base']
-                opts={'bg':bg}
-                if isinstance(w,(tk.Label,tk.Button)):opts['fg']=pal['text']
-                if isinstance(w,tk.Button):opts.update(activebackground=pal['head'],activeforeground=pal['text'])
-                if getattr(w,'_color_picker',False):opts['fg']=pal['border']
-                w.configure(**opts)
+                bg = pal['head'] if is_head else pal['base']
+                fg = pal['head_text'] if is_head else pal['muted'] if role=='muted' else pal['text']
+                if isinstance(w,tk.Button):
+                    if role in ('dot','head_button'):
+                        fg=pal['head_text']
+                    elif role=='sound':
+                        bg=pal['base'];fg=pal['text']
+                    elif role=='sf2':
+                        bg=pal['border'];fg=pal['accent_text']
+                    elif role=='gm':
+                        bg=pal['base'] if not t.soundfont_path else pal['control']
+                        fg=pal['muted'] if not t.soundfont_path else pal['control_text']
+                    else:
+                        bg=pal['control'];fg=pal['control_text']
+                    edge = bg if role in ('dot','head_button','sound') else pal['line']
+                    w.configure(bg=bg,fg=fg,activebackground=pal['control'],activeforeground=pal['control_text'],
+                                highlightbackground=edge,highlightcolor=pal['border'],disabledforeground=pal['muted'])
+                elif isinstance(w,tk.Label):
+                    w.configure(bg=bg,fg=fg)
+                else:
+                    w.configure(bg=bg)
+                    if role=='volume_box':w.configure(highlightbackground=pal['line'],highlightcolor=pal['line'])
             for child in w.winfo_children():recolor(child,is_head)
         recolor(base)
+        # Pixel circle: integer scanlines, no vector smoothing or font glyph.
+        dot = tk.PhotoImage(master=base,width=10,height=10)
+        for y,w in enumerate((4,6,8,10,10,10,10,8,6,4)):
+            x=(10-w)//2;dot.put(pal['border'],to=(x,y,x+w,y+1))
+        state['dot_image']=dot
+        state['dot'].configure(image=dot)
 
     def update_activity(self,peaks,active,now):
         # Display estimated MIDI activity only; no claim of audio metering.
@@ -471,50 +535,38 @@ class MixerPanel(tk.Frame):
     def clear_activity(self):
         for meter in self._meters.values():meter.set_levels(0,0)
 
-    def _mini_slider(self, parent, tid, field, label, value, minimum, maximum):
-        row = tk.Frame(parent, bg=WHITE, height=25)
-        row.pack(fill='x')
-        row.pack_propagate(False)
-        self._text(row, label, TEXT, size=7, width=4, anchor='w').pack(side='left')
-        num = self._text(row, str(value), TEXT, size=7, width=3, anchor='e')
-        num.pack(side='right')
-        slider = ColorSlider(row, value=value, minimum=minimum, maximum=maximum,
-                             field=field, theme=self.app.theme_name, length=100,
-                             on_start=lambda id=tid, f=field: self._start(id, f),
-                             on_end=lambda id=tid, f=field: self._end(id, f),
-                             on_change=lambda n, id=tid, f=field, lab=num:
-                                 self._move_scale(id, f, n, lab))
-        slider.pack(side='left', fill='x', expand=True)
+    def _mini_slider(self, parent, tid, field, label, value, minimum, maximum, y, font):
+        caption = tk.Label(parent,text=label,font=font,anchor='w',bd=0,padx=0,pady=0)
+        caption._strip_role='muted'
+        caption.place(x=70,y=y,width=22,height=18)
+        num = tk.Label(parent,text=str(value),font=('Segoe UI',-9),anchor='e',bd=0,padx=0,pady=0)
+        num.place(x=179,y=y,width=19,height=18)
+        slider = ColorSlider(parent,value=value,minimum=minimum,maximum=maximum,
+                             field=field,theme=self.app.theme_name,length=87,
+                             on_start=lambda id=tid,f=field:self._start(id,f),
+                             on_end=lambda id=tid,f=field:self._end(id,f),
+                             on_change=lambda n,id=tid,f=field,lab=num:self._move_scale(id,f,n,lab))
+        slider.place(x=92,y=y,width=87,height=18)
         self._sliders.append(slider)
-        self._strip_state[tid]['sliders'][field] = (slider, num)
+        self._strip_state[tid]['sliders'][field]=(slider,num)
 
     def _move_scale(self, tid, field, value, label):
         n = int(float(value))
         label.configure(text=str(n))
-        self.app.set_track_mix(tid, field, n, dragging=(tid, field) in self._dragging)
+        self.app.set_track_mix(tid,field,n,dragging=(tid,field) in self._dragging)
 
     def _scale(self, parent, tid, field, value, minimum, maximum, length, vertical=False):
-        holder = tk.Frame(parent, bg=WHITE)
-        holder.pack(side='left' if vertical else 'top')
-        slider = ColorSlider(holder, value=value, minimum=minimum, maximum=maximum,
-                             field=field, theme=self.app.theme_name, length=length,
-                             vertical=vertical,
-                             on_start=lambda id=tid, f=field: self._start(id, f),
-                             on_end=lambda id=tid, f=field: self._end(id, f),
-                             on_change=lambda n, id=tid, f=field:
-                                 self.app.set_track_mix(id, f, n,
-                                    dragging=(id, f) in self._dragging))
-        slider.pack()
+        value_text = tk.Label(parent,text=str(value),font=('Segoe UI',-10),anchor='center',bd=0,padx=0,pady=0)
+        value_text.place(x=1,y=82,width=21,height=11)
+        slider = ColorSlider(parent,value=value,minimum=minimum,maximum=maximum,
+                             field=field,theme=self.app.theme_name,length=length,vertical=vertical,
+                             on_start=lambda id=tid,f=field:self._start(id,f),
+                             on_end=lambda id=tid,f=field:self._end(id,f),
+                             on_change=lambda n,id=tid,f=field,lab=value_text:self._move_scale(id,f,n,lab))
+        slider.place(x=1,y=12,width=21,height=70)
+        value_text.lift()
         self._sliders.append(slider)
-        value_text = tk.Label(holder, text=str(value), bg=WHITE, fg=TEXT,
-                              font=('Segoe UI Semibold', 9))
-        value_text.pack()
-        self._strip_state[tid]['sliders'][field] = (slider, value_text)
-        old_change = slider.on_change
-        def update_num(n):
-            value_text.configure(text=str(n))
-            old_change(n)
-        slider.on_change = update_num
+        self._strip_state[tid]['sliders'][field]=(slider,value_text)
 
     def _start(self, tid, field):
         self._dragging.add((tid, field))

@@ -1,6 +1,6 @@
-DoMIDICOMP v0.18 — Offline & Portable Edition (Windows x64)
+DoMIDICOMP v0.20 — Offline & Portable Edition (Windows x64)
 
-INSTALADOR: abre DoMIDICOMP_v0.18_Setup_x64.exe, elige carpeta y accesos directos.
+INSTALADOR: abre DoMIDICOMP_v0.20_Setup_x64.exe, elige carpeta y accesos directos.
 PORTABLE: extrae todo el ZIP a una carpeta escribible y abre DoMIDICOMP.exe.
 No se requiere Internet, Python, FFmpeg instalado en el sistema ni compilación.
 No separes DoMIDICOMP.exe de las carpetas recursos/ y runtime/.
@@ -13,5 +13,8 @@ utilizan el dispositivo MIDI de Windows, que puede sonar diferente al audio expo
 Si falta algún archivo, reinstala o extrae de nuevo el paquete completo.
 Consulta Manual.md y licencias/ para más información.
 
-FUENTES PIXEL ART: pulsa Aa, selecciona tus cuatro ZIP originales y reinicia.
-Son opcionales y de uso no comercial; no se incluyen en el instalador.
+Abre ejemplos/Instrumentos_v020.mid para probar el reconocimiento de instrumentos.
+Cambia el sonido desde el nombre bajo INSTRUMENTOS o en cada pista del mixer.
+Al elegir SF2 puedes buscar el instrumento del banco y confirmar con Aplicar.
+Los rótulos pixel art de la interfaz ya vienen preparados. Aa permite usar
+tus propias fuentes locales de forma opcional.

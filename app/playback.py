@@ -41,8 +41,8 @@ def schedule(project):
     for t in project.tracks:
         if not t.notes:
             continue  # imported conductor/empty track must not change another channel
-        if t.program != -1:
-            events.append((0, 0, t.id, 'program', t.program, 0))
+        program = t.drum_kit if t.program == -1 else t.program
+        events.append((0, 0, t.id, 'program', program, 0))
         for n in t.notes:
             events.append((n.start, 2, t.id, 'on', n.pitch, n.velocity))
             events.append((n.start + n.length, 1, t.id, 'off', n.pitch, 0))

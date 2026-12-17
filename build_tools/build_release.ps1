@@ -76,7 +76,7 @@ $assetName = 'fluidsynth-v2.6.3-win10-x64-cpp11.zip'
 $assetUrl = "https://github.com/FluidSynth/fluidsynth/releases/download/v$fluidVersion/$assetName"
 $expectedHash = '5522023a247de0e7d27c7678733d5abe7a591ef3b5fa400a520b8b50e0ae3791'
 $fluidZip = Join-Path $native 'fluidsynth.zip'
-Invoke-WebRequest -Uri $assetUrl -OutFile $fluidZip -UseBasicParsing -UserAgent 'DoMIDICOMP-Build/0.18'
+Invoke-WebRequest -Uri $assetUrl -OutFile $fluidZip -UseBasicParsing -UserAgent 'DoMIDICOMP-Build/0.20'
 $hash = (Get-FileHash -LiteralPath $fluidZip -Algorithm SHA256).Hash
 if ($hash -ne $expectedHash) { throw 'SHA256 de FluidSynth incorrecto.' }
 $fluidExtract = Join-Path $work 'fluid-extracted'
@@ -121,7 +121,7 @@ if ($installedBytes -ge 1000000000) { throw 'El programa supera el límite de 1 
 if ($installedBytes -gt 150000000) { Write-Warning 'Supera el objetivo de 150 MB, pero sigue por debajo del límite de 1 GB.' }
 # Inno Setup reads only local files. No downloads, compilation or pip during setup.
 Run $ISCC @("/DPublishDir=$stage", "/DReleaseDir=$release", (Join-Path $PSScriptRoot 'setup.iss'))
-$setup = Join-Path $release 'DoMIDICOMP_v0.18_Setup_x64.exe'
+$setup = Join-Path $release 'DoMIDICOMP_v0.20_Setup_x64.exe'
 if (-not (Test-Path -LiteralPath $setup)) { throw 'No se generó el instalador.' }
 # Test installation to a path containing spaces, then run the installed application.
 $testInstall = Join-Path $work 'Test Install Offline'
@@ -142,7 +142,7 @@ $p.Refresh(); if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $test
 $marker = Join-Path $stage 'portable.flag'
 New-Item -ItemType File -Path $marker -Force | Out-Null
 Smoke $stage (Join-Path $work 'check-portable-marker.json')
-$portable = Join-Path $release 'DoMIDICOMP_v0.18_Portable_x64.zip'
+$portable = Join-Path $release 'DoMIDICOMP_v0.20_Portable_x64.zip'
 Compress-Archive -LiteralPath $stage -DestinationPath $portable -CompressionLevel Optimal
 Remove-Item -LiteralPath $marker
 $testPortable = Join-Path $work 'Test Portable Offline'
@@ -154,7 +154,7 @@ foreach ($file in @($setup,$portable)) { if ((Get-Item -LiteralPath $file).Lengt
 foreach ($name in @('ffmpeg-7.1.6.tar.xz','lame-3.100.tar.gz','audio-sha256.txt')) { if (-not (Test-Path -LiteralPath (Join-Path $sources $name))) { throw "Falta la fuente correspondiente: $name" } }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build_ffmpeg.sh') -Destination $sources
 Compress-Archive -Path (Join-Path $sources '*') -DestinationPath (Join-Path $release 'Fuentes_FFmpeg_LAME.zip') -CompressionLevel Optimal
-$report = [ordered]@{version='0.18'; platform='Windows x64'; installed_bytes=$actualInstalledBytes; portable_unpacked_bytes=$installedBytes; installer_bytes=(Get-Item $setup).Length; portable_zip_bytes=(Get-Item $portable).Length; fluid_asset=$assetName; fluid_sha256=$hash; checks=@('portable EXE: WAV/MP3/FLAC','portable marker: WAV/MP3/FLAC','extracted portable ZIP: WAV/MP3/FLAC','Inno Setup install','installed EXE: WAV/MP3/FLAC','uninstall'); offline_design=$true; clean_offline_machine_verified=$false}
+$report = [ordered]@{version='0.20'; platform='Windows x64'; installed_bytes=$actualInstalledBytes; portable_unpacked_bytes=$installedBytes; installer_bytes=(Get-Item $setup).Length; portable_zip_bytes=(Get-Item $portable).Length; fluid_asset=$assetName; fluid_sha256=$hash; checks=@('portable EXE: WAV/MP3/FLAC','portable marker: WAV/MP3/FLAC','extracted portable ZIP: WAV/MP3/FLAC','Inno Setup install','installed EXE: WAV/MP3/FLAC','uninstall'); offline_design=$true; clean_offline_machine_verified=$false}
 $report | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $release 'release-report.json') -Encoding UTF8
 Get-ChildItem -LiteralPath $release -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash,$_.Name } | Set-Content -LiteralPath (Join-Path $release 'SHA256SUMS.txt') -Encoding ASCII
 Write-Host "Paquetes generados en $release"

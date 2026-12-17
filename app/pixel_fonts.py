@@ -1,8 +1,11 @@
-"""Optional, local-only UI fonts supplied by the user. No network or global install."""
+"""Built-in pixel interface lettering and optional private, local fonts."""
 from __future__ import annotations
 import ctypes
 import ctypes.util
 import hashlib
+import re
+import json
+import tkinter as tk
 import os
 import sys
 import zipfile
@@ -99,6 +102,7 @@ class PixelTypography:
                     self.active[family] = self.families[family.casefold()]
             except Exception:
                 pass
+        self.captions = CaptionRenderer(root, self.active)
         self.fallback = self.families.get('fixedsys', tkfont.nametofont('TkFixedFont', root=root).actual('family'))
 
     def font(self, role, compact=False):
@@ -107,3 +111,47 @@ class PixelTypography:
             return (self.active[family], -(px - (2 if compact and role != 'version' else 0)))
         # Readable system fallback, no downloaded fonts required.
         return (self.fallback, -(12 if role == 'version' or compact else 14))
+
+
+def load_captions():
+    """Only whole, pre-typeset interface labels. No per-character font data."""
+    folder = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
+    return json.loads((folder / 'assets' / 'ui_captions.json').read_text(encoding='utf-8'))
+
+
+class CaptionRenderer:
+    """Compose pixel labels at native resolution, preserving Tk text and shortcuts."""
+    def __init__(self, root, active):
+        self.root = root
+        self.active = active
+        self.cache = {}
+        try:
+            self.data = load_captions()
+        except (OSError, ValueError):
+            self.data = {}  # native text remains usable if an asset is missing
+
+    def apply(self, widget, text, icon=None, color='#ffffff'):
+        caption = self.data.get(text)
+        if not caption or caption['family'] in self.active:
+            widget.configure(text=text, image=icon or '', compound='left' if icon else 'none')
+            return
+        key = (text, str(icon), color)
+        if key not in self.cache:
+            self.cache[key] = self._compose(caption, icon, color)
+        widget.configure(text=text, image=self.cache[key], compound='none')
+
+    def _compose(self, caption, icon, color):
+        width = caption['width']
+        height = len(caption['rows'])
+        offset = icon.width()+5 if icon else 0
+        total = max(height+4, icon.height() if icon else 0)
+        output = tk.PhotoImage(master=self.root, width=offset+width+4, height=total)
+        if icon:
+            self.root.tk.call(str(output), 'copy', str(icon), '-to', 0, (total-icon.height())//2)
+        top = (total-height)//2
+        for y, row in enumerate(caption['rows'], top):
+            bits = format(int(row, 16), f'0{width}b')
+            for run in re.finditer('1+', bits):
+                x = offset+2
+                output.put(color, to=(x+run.start(), y, x+run.end(), y+1))
+        return output

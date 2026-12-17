@@ -1,14 +1,26 @@
-DoMIDICOMP v0.18 — KIT DE COMPILACIÓN (NO ES EL INSTALADOR FINAL)
+DoMIDICOMP v0.20 · Kit de compilación para Windows x64
 
-Este ZIP contiene el proyecto actualizado y la automatización que produce:
-  DoMIDICOMP_v0.18_Setup_x64.exe
-  DoMIDICOMP_v0.18_Portable_x64.zip
+El kit incluye el código, los recursos, un MIDI de prueba y la automatización
+para generar el instalador offline y la edición portable.
 
-Los binarios Windows no están incluidos: este paquete se ha preparado en Linux.
-No se ha ejecutado la compilación Windows ni se han medido sus tamaños reales.
-Consulta docs/Instalacion.md para generar ambos paquetes una sola vez, usando
-GitHub Actions (recomendado) o un equipo de desarrollo Windows.
-La instalación de los paquetes generados no descarga ni compila nada.
+Si ya tienes el repositorio de la v0.19
+1. Coloca el contenido de DoMIDICOMP_v0.20 en la raíz del proyecto.
+   Allí deben quedar app, build_tools, docs, ejemplos, tests y .github.
+2. Actualiza .github/workflows/windows-release.yml y guarda los cambios.
+3. En GitHub Actions elige DoMIDICOMP 0.20 - Windows offline release.
+   Pulsa Run workflow y descarga el artefacto DoMIDICOMP-v0.20-Windows-x64.
 
-Novedad v0.18: iconos 2x, contraste y fuentes Pixel Art opcionales.
-Importa tus ZIP de fuentes con el botón Aa y reinicia. Consulta docs/Manual.md.
+En el artefacto encontrarás DoMIDICOMP_v0.20_Setup_x64.exe y
+DoMIDICOMP_v0.20_Portable_x64.zip. La compilación Windows está pendiente.
+También puedes abrir el código con Python 3.10+ y Tk mediante python app/app.py.
+
+Para probar la versión
+• Abre ejemplos/Instrumentos_v020.mid. El clarinete cambia a oboe en el
+  compás 5. El mixer separa los dos sonidos y conserva las 240 notas.
+• Pulsa el nombre del instrumento bajo INSTRUMENTOS para cambiar la pista
+  activa. Los 16 iconos de la barra siguen funcionando como accesos rápidos.
+• En una pista, pulsa SF2, elige el archivo y después el instrumento.
+  Pulsa Preset para cambiarlo o GM para recuperar el sonido MIDI original.
+• Los rótulos de las cuatro tipografías pixel art ya están integrados.
+
+Consulta docs/Manual.md y docs/Instalacion.md para ver los detalles.

@@ -94,6 +94,9 @@ def prepare_render_project(project, default_font=None):
         raise AudioExportError('No hay notas audibles. Revisa Mute, Solo y volumen de las pistas.')
     if any(not t.soundfont_path for t in tracks) and not default_font:
         default_font = find_default_gm_font()
+    available = set()
+    if any((t.drum_kit or t.midi_bank) and not t.soundfont_path for t in tracks) and default_font:
+        available = {(p.bank, p.program) for p in read_presets(default_font)}
     for t in tracks:
         if not t.soundfont_path:
             if not default_font:
@@ -101,6 +104,13 @@ def prepare_render_project(project, default_font=None):
             t.soundfont_path = str(default_font)
             t.sf2_bank = 128 if t.program == -1 else 0
             t.sf2_preset = 0 if t.program == -1 else t.program
+            if t.program == -1 and (128, t.drum_kit) in available:
+                t.sf2_preset = t.drum_kit
+            elif t.program != -1 and t.midi_bank:
+                for bank in (t.midi_bank, t.midi_bank >> 7):
+                    if bank != 128 and (bank, t.program) in available:
+                        t.sf2_bank = bank
+                        break
     return Project(bpm=project.bpm, numerator=project.numerator,
                    denominator=project.denominator, tracks=tracks)
 

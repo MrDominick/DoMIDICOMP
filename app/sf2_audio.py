@@ -176,7 +176,7 @@ class SoundFontSynth:
         self.track_channels = {}
         for t in sf_tracks:
             try:
-                channel = next(drum_slots if t.program == -1 else melody_slots)
+                channel = next(drum_slots if t.sf2_bank == 128 else melody_slots)
             except StopIteration:
                 raise SoundFontError("Demasiadas pistas SF2 simultáneas para los canales disponibles.")
             sfid = self._load_font(t.soundfont_path)

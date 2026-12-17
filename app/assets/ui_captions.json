@@ -1,0 +1,441 @@
+{
+  "Nuevo proyecto": {
+    "family": "Qager",
+    "width": 128,
+    "rows": [
+      "e3000000000000000000000000006000",
+      "e300000000000000000000000000e000",
+      "f300000000000000000000000000e000",
+      "f339c3e38c3e03f87e1f1c61f07cf83e",
+      "fb39c673886603cc76331c4338cce066",
+      "db39ce73c8e7038e70738e4739c0e0e7",
+      "df39ce61d8e7038e70738ec731c0e0e7",
+      "cf39cfc1d8e7038e707386c7e1c0e0e7",
+      "cf39ce00f0e7038e7073878701c0e0e7",
+      "c73bc610f06603cc7033078308e07466",
+      "c71fc3f0703c03f8701e0381f87c3c3c",
+      "3800000010000000000",
+      "3800000030000000000",
+      "38000000e0000000000"
+    ]
+  },
+  "Abrir archivo": {
+    "family": "Qager",
+    "width": 106,
+    "rows": [
+      "7070001c000000000180700000",
+      "70700018000000000180600000",
+      "70700000000000000180000000",
+      "f87e1f9cfc03c3f0f9f8738c3e",
+      "d8731d9cec0663b199cc738866",
+      "d8739c1ce000738381ce73c8e7",
+      "98739c1ce001f38381ce71d8e7",
+      "19c739c1ce007738381ce71d8e7",
+      "1fc739c1ce00e738381ce70f0e7",
+      "18c731c1ce00e7381c1ce70f066",
+      "38e7e1c1ce007f380f9ce70703c"
+    ]
+  },
+  "Guardar proyecto": {
+    "family": "Qager",
+    "width": 145,
+    "rows": [
+      "7f000000001c000000000000000000006000",
+      "e3000000001c00000000000000000000e000",
+      "c0000000001c00000000000000000000e000",
+      "c039c3c3f0fc3c3f03f87e1f1c61f07cf83e",
+      "1c039c663b19c663b03cc76331c4338cce066",
+      "1cf39c073839c0738038e70738e4739c0e0e7",
+      "1c739c1f3839c1f38038e70738ec731c0e0e7",
+      "c739c773839c7738038e707386c7e1c0e0e7",
+      "c739ce73839ce738038e7073878701c0e0e7",
+      "c73bce73819ce73803cc7033078308e07466",
+      "7f1fc7f380fc7f3803f8701e0381f87c3c3c",
+      "3800000010000000000",
+      "3800000030000000000",
+      "38000000e0000000000"
+    ]
+  },
+  "Exportar": {
+    "family": "Qager",
+    "width": 71,
+    "rows": [
+      "7f0000000000600000",
+      "700000000000e00000",
+      "700000000000e00000",
+      "70399fc0f8fcf83c3f",
+      "70391e6198ece0663b",
+      "7f1f1c739ce0e00738",
+      "700e1c739ce0e01f38",
+      "700e1c739ce0e07738",
+      "701f1c739ce0e0e738",
+      "70139e6198e074e738",
+      "7f339fc0f0e03c7f38",
+      "1c000000000000",
+      "1c000000000000",
+      "1c000000000000"
+    ]
+  },
+  "Nuevo": {
+    "family": "Qager",
+    "width": 48,
+    "rows": [
+      "e30000000000",
+      "e30000000000",
+      "f30000000000",
+      "f339c3e38c3e",
+      "fb39c6738866",
+      "db39ce73c8e7",
+      "df39ce61d8e7",
+      "cf39cfc1d8e7",
+      "cf39ce00f0e7",
+      "c73bc610f066",
+      "c71fc3f0703c"
+    ]
+  },
+  "Abrir": {
+    "family": "Qager",
+    "width": 40,
+    "rows": [
+      "1c1c000700",
+      "1c1c000600",
+      "1c1c000000",
+      "3e1f87e73f",
+      "361cc7673b",
+      "361ce70738",
+      "261ce70738",
+      "671ce70738",
+      "7f1ce70738",
+      "631cc70738",
+      "e39f870738"
+    ]
+  },
+  "Guardar": {
+    "family": "Qager",
+    "width": 65,
+    "rows": [
+      "7f000000001c0000",
+      "e3000000001c0000",
+      "c0000000001c0000",
+      "c039c3c3f0fc3c3f",
+      "1c039c663b19c663b",
+      "1cf39c073839c0738",
+      "1c739c1f3839c1f38",
+      "c739c773839c7738",
+      "c739ce73839ce738",
+      "c73bce73819ce738",
+      "7f1fc7f380fc7f38"
+    ]
+  },
+  "Reproducir": {
+    "family": "Qager",
+    "width": 89,
+    "rows": [
+      "1f800000000000700000700",
+      "1cc00000000000700000600",
+      "1ce00000000000700000000",
+      "1ce1f1fc3f0f83f39c3e73f",
+      "1ce339e63b1986739c6673b",
+      "1fc739c73839ce739ce0738",
+      "1f8731c73839ce739ce0738",
+      "1d87e1c73839ce739ce0738",
+      "1dc701c73839ce739ce0738",
+      "1cc309e638198673bc70738",
+      "1ce1f9fc380f03f1fc3e738",
+      "1c0000000000000000",
+      "1c0000000000000000",
+      "1c0000000000000000"
+    ]
+  },
+  "Pausar": {
+    "family": "Qager",
+    "width": 55,
+    "rows": [
+      "7e000000000000",
+      "77000000000000",
+      "73800000000000",
+      "73878738f83c3f",
+      "770cc7399c663b",
+      "7700e739c00738",
+      "7c03e739f01f38",
+      "700ee738f87738",
+      "701ce7383ce738",
+      "701ce7791ce738",
+      "700fe3f9f87f38"
+    ]
+  },
+  "Detener": {
+    "family": "Qager",
+    "width": 67,
+    "rows": [
+      "7e000180000000000",
+      "73000380000000000",
+      "73800380000000000",
+      "71c3e3e0f8ff03e3f",
+      "71c673819cf38673b",
+      "71ce73839cf38e738",
+      "71ce638398e38e638",
+      "71cfc383f0e38fc38",
+      "738e038380e38e038",
+      "730611d184e386138",
+      "7e03f0f0fcf3c3f38"
+    ]
+  },
+  "CLARO": {
+    "family": "Qager",
+    "width": 49,
+    "rows": [
+      "7e700707e07c",
+      "e270070730c6",
+      "1c070070739c7",
+      "1c0700f8739c7",
+      "1c0700d8739c7",
+      "1c0700d87f1c7",
+      "1c0700987e1c7",
+      "1c07019c761c7",
+      "1c0701fc771c7",
+      "e27018c730c6",
+      "7e7f38e7387c"
+    ]
+  },
+  "OSCURO": {
+    "family": "Qager",
+    "width": 59,
+    "rows": [
+      "1f07e1f9ce7e07c",
+      "318c2389c4730c6",
+      "71cc0701c4739c7",
+      "71ce0701c4739c7",
+      "71cf8701c4739c7",
+      "71c7c701c47f1c7",
+      "71c3e701c47e1c7",
+      "71c0e701c4761c7",
+      "71c06701c4771c7",
+      "3188e389cc730c6",
+      "1f0fc1f8f87387c"
+    ]
+  },
+  "Aplicar": {
+    "family": "Qager",
+    "width": 58,
+    "rows": [
+      "70000e38000000",
+      "70000e30000000",
+      "70000e00000000",
+      "f87f0e387c3c3f",
+      "d8798e38cc663b",
+      "d871ce39c00738",
+      "9871ce39c01f38",
+      "19c71ce39c07738",
+      "1fc71ce39c0e738",
+      "18c798e38e0e738",
+      "38e7f0f387c7f38",
+      "700000000000",
+      "700000000000",
+      "700000000000"
+    ]
+  },
+  "Cancelar": {
+    "family": "Qager",
+    "width": 73,
+    "rows": [
+      "7e0000000000380000",
+      "e20000000000380000",
+      "1c00000000000380000",
+      "1c01e1fe07c3e383c3f",
+      "1c0331e70cc6738663b",
+      "1c0039e71c0e7380738",
+      "1c00f9c71c0e6381f38",
+      "1c03b9c71c0fc387738",
+      "1c0739c71c0e038e738",
+      "e2739c70e06138e738",
+      "7e3f9e787c3f3c7f38"
+    ]
+  },
+  "Aa": {
+    "family": "Qaroxe",
+    "width": 19,
+    "rows": [
+      "e000",
+      "f000",
+      "1f000",
+      "1f038",
+      "1f87f",
+      "1f87f",
+      "3b8e7",
+      "3b8e7",
+      "3fce7",
+      "7fcf7",
+      "7fc7f",
+      "71c3f"
+    ]
+  },
+  "INSTRUMENTOS": {
+    "family": "Qaroxe",
+    "width": 132,
+    "rows": [
+      "638e1f0ff8fc3871c1e3fc71cff83e07c",
+      "e7ce3f8ff9fe3873c1e7fcf9cff8ff0fe",
+      "e7ce7fcff9ff3873e1e7fcf9cff8ff9ff",
+      "e7ce7101c1c73873e3e700f9c1c1e39c4",
+      "e7ee7801c1c73873e3e780fdc1c1c39e0",
+      "e7fe3f01c1ef3873f7e7f8ffc1c1c38fc",
+      "e7fe1f81c1ff3873f7e7f8ffc1c1c387e",
+      "e77e03c1c1fe3873ffe780efc1c1c380f",
+      "e73e01c1c1fc38f3bee700e7c1c1e3807",
+      "e73e7bc1c1ce1fe3bee7fce7c1c0ff9ef",
+      "e73e3fc1c1cf1fe39ee7fce7c1c0ff0ff",
+      "e71e1f01c1c70fc39ce7fce3c1c07e07c"
+    ]
+  },
+  "NOTA": {
+    "family": "Qaroxe",
+    "width": 42,
+    "rows": [
+      "1c707c3fe38",
+      "3e71fe3fe3c",
+      "3e71ff3fe7c",
+      "3e73c70707c",
+      "3f73870707e",
+      "3ff3870707e",
+      "3ff387070ee",
+      "3bf387070ee",
+      "39f3c7070ff",
+      "39f1ff071ff",
+      "39f1fe071ff",
+      "38f0fc071c7"
+    ]
+  },
+  "PISTAS": {
+    "family": "Qaroxe",
+    "width": 56,
+    "rows": [
+      "7e0c3e1ff1c07c",
+      "ff1c7f1ff1e0fe",
+      "ff9cff9ff3e1ff",
+      "e39ce20383e1c4",
+      "e39cf00383f1e0",
+      "f79c7e0383f0fc",
+      "ff9c3f0387707e",
+      "ff1c078387700f",
+      "f01c038387f807",
+      "e01cf7838ff9ef",
+      "e01c7f838ff8ff",
+      "e01c3e038e387c"
+    ]
+  },
+  "MOSTRAR MIXER": {
+    "family": "Qaroxe",
+    "width": 139,
+    "rows": [
+      "383c1f03e1ff1f80e07e00383c671c7f8fc",
+      "783c7f87f1ff3fc0f0ff00783ce39cff9fe",
+      "7c3c7fcff9ff3fe1f0ff807c3ce3b8ff9ff",
+      "7c7cf1ce203838e1f0e3807c7ce1f8e01c7",
+      "7c7ce1cf003838e1f8e3807c7ce1f0f01c7",
+      "7efce1c7e0383de1f8f7807efce0f0ff1ef",
+      "7efce1c3f0383fe3b8ff807efce0f0ff1ff",
+      "7ffce1c078383fc3b8ff007ffce1f0f01fe",
+      "77dcf1c038383f83fcfe0077dce1f8e01fc",
+      "77dc7fcf783839c7fce70077dce3b8ff9ce",
+      "73dc7f87f83839e7fce78073dce39cff9cf",
+      "739c3f03e03838e71ce380739ce71cff9c7"
+    ]
+  },
+  "OCULTAR MIXER": {
+    "family": "Qaroxe",
+    "width": 133,
+    "rows": [
+      "3e03e1c38c0ff8e07e00383c671c7f8fc",
+      "ff0ff1c39c0ff8f0ff00783ce39cff9fe",
+      "ff8ff9c39c0ff9f0ff807c3ce3b8ff9ff",
+      "1e39e21c39c01c1f0e3807c7ce1f8e01c7",
+      "1c39c01c39c01c1f8e3807c7ce1f0f01c7",
+      "1c39c01c39c01c1f8f7807efce0f0ff1ef",
+      "1c39c01c39c01c3b8ff807efce0f0ff1ff",
+      "1c39c01c39c01c3b8ff007ffce1f0f01fe",
+      "1e39e21c79c01c3fcfe0077dce1f8e01fc",
+      "ff8ff8ff1fe1c7fce70077dce3b8ff9ce",
+      "ff0ff0ff1ff1c7fce78073dce39cff9cf",
+      "7e07e07e1ff1c71ce380739ce71cff9c7"
+    ]
+  },
+  "ELEGIR INSTRUMENTO": {
+    "family": "Qaroxe",
+    "width": 188,
+    "rows": [
+      "7f8c01fe0f831f800c71c3e1ff1f870e383c7f8e39ff07c",
+      "ff9c03fe3fc73fc01cf9c7f1ff3fc70e783cff9f39ff1fe",
+      "ff9c03fe3fe73fe01cf9cff9ff3fe70e7c3cff9f39ff1ff",
+      "e01c0380788738e01cf9ce203838e70e7c7ce01f38383c7",
+      "f01c03c0700738e01cfdcf003838e70e7c7cf01fb838387",
+      "ff1c03fc71c73de01cffc7e0383de70e7efcff1ff838387",
+      "ff1c03fc73e73fe01cffc3f0383fe70e7efcff1ff838387",
+      "f01c03c073e73fc01cefc078383fc70e7ffcf01df838387",
+      "e01c038079e73f801ce7c038383f871e77dce01cf8383c7",
+      "ff9fe3fe3fe739c01ce7cf783839c3fc77dcff9cf8381ff",
+      "ff9ff3fe3fe739e01ce7c7f83839e3fc73dcff9cf8381fe",
+      "ff9ff3fe1fe738e01ce3c3e03838e1f8739cff9c78380fc"
+    ]
+  },
+  "Mario Paint": {
+    "family": "Tiny Islanders",
+    "width": 123,
+    "rows": [
+      "679e0000001e0000033c0003c000000",
+      "679e0000001e0000033c0003c000000",
+      "79e780000000000003cf00000000000",
+      "79e780000000000003cf00000000000",
+      "79e787e19e1e07e003cf0fc3c33c0f0",
+      "79e787e19e1e07e003cf0fc3c33c0f0",
+      "79e78079e79e1e7803cf00f3c3cf3fc",
+      "79e78079e79e1e7803cf00f3c3cf3fc",
+      "79e787f9e01e1e7803fc0ff3c3cf0f0",
+      "79e787f9e01e1e7803fc0ff3c3cf0f0",
+      "79e79e79e01e1e7803c03cf3c3cf0f3",
+      "79e79e79e01e1e7803c03cf3c3cf0f3",
+      "79e78799e00787e003c00f30f3cf03c",
+      "79e78799e00787e003c00f30f3cf03c"
+    ]
+  },
+  "Piano Roll": {
+    "family": "Tiny Islanders",
+    "width": 105,
+    "rows": [
+      "19e1e0000000000033c0003c0f0",
+      "19e1e0000000000033c0003c0f0",
+      "1e780000000000003cf0000f03c",
+      "1e780000000000003cf0000f03c",
+      "1e79e07e19e07e003cf0fc0f03c",
+      "1e79e07e19e07e003cf0fc0f03c",
+      "1e79e0079e79e7803c03cf0f03c",
+      "1e79e0079e79e7803c03cf0f03c",
+      "1fe1e07f9e79e7803c03cf0f03c",
+      "1fe1e07f9e79e7803c03cf0f03c",
+      "1e01e1e79e79e7803c03cf0f03c",
+      "1e01e1e79e79e7803c03cf0f03c",
+      "1e0078799e787e003c00fc03c0f",
+      "1e0078799e787e003c00fc03c0f"
+    ]
+  },
+  "v0.20": {
+    "family": "Wayfarer's Toy Box",
+    "width": 68,
+    "rows": [
+      "ff000ff003fc",
+      "ff000ff003fc",
+      "3c3c03c3c0f0f",
+      "3c3c03c3c0f0f",
+      "f0f0f03c0003c3c0f",
+      "f0f0f03c0003c3c0f",
+      "f03cf03c000f03c0f",
+      "f03cf03c000f03c0f",
+      "f03cf03c003c03c0f",
+      "f03cf03c003c03c0f",
+      "3cf0f0f0f0f0f3c3c",
+      "3cf0f0f0f0f0f3c3c",
+      "fc03fc0f3ffc0ff0",
+      "fc03fc0f3ffc0ff0"
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-COMPONENTES DE TERCEROS — DoMIDICOMP v0.18
+COMPONENTES DE TERCEROS — DoMIDICOMP v0.20
 Python/Tcl/Tk y PyInstaller: licencias y avisos incluidos por sus distribuidores;
 Python: https://www.python.org/downloads/ y https://docs.python.org/3/license.html
 Tcl/Tk: https://www.tcl-lang.org/ ; PyInstaller: https://pyinstaller.org/
@@ -14,3 +14,13 @@ Inno Setup: https://jrsoftware.org/isinfo.php
 Microsoft VC++ runtime: componentes redistribuibles según los términos de Microsoft.
 Antes de publicar a terceros, verificar y conservar todos los avisos y obligaciones de
 redistribución de las versiones exactas, incluidos los binarios y dependencias de FluidSynth.
+
+Rótulos fijos para el proyecto personal sin fines comerciales
+Qager y Qaroxe © 2024 wep, Wahyu Eka Prasetya
+https://wepfont.com/licenses/
+https://wepfont.com/faq/
+Tiny Islanders © 2018 Chequered Ink Ltd.
+Wayfarer's Toy Box © 2019 GameDevDan
+https://chequered.ink/font-license/
+Se incluyen únicamente textos de la interfaz ya renderizados.
+Cada usuario conserva sus archivos de tipografía y sus licencias originales.

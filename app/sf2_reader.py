@@ -68,9 +68,33 @@ def read_presets(path: str | Path) -> list[SFPreset]:
                     entry = fp.read(38)
                     if len(entry) != 38:
                         raise ValueError("Preset SoundFont incompleto.")
-                    name = entry[:20].split(b"\0", 1)[0].decode("latin-1", "replace").strip()
+                    raw_name = entry[:20].split(b"\0", 1)[0]
+                    try:
+                        name = raw_name.decode("utf-8")
+                    except UnicodeDecodeError:
+                        name = raw_name.decode("cp1252", "replace")
+                    name = " ".join(name.split())
                     program, bank = struct.unpack_from("<HH", entry, 20)
-                    if 0 <= program <= 127:
+                    if program <= 127 and bank <= 16383:
                         presets.append(SFPreset(bank, program, name or f"Preset {program}"))
                 return sorted(presets, key=lambda p: (p.bank, p.program, p.name.casefold()))
         raise ValueError("No se encontró una lista de presets válida en la SoundFont.")
+
+
+def suggested_preset(track, presets):
+    """Offer the saved sound, then the MIDI program, then a compatible family."""
+    if not presets:
+        raise ValueError("No hay instrumentos utilizables en esta SoundFont.")
+    drums = track.program == -1
+    bank, program = (128, track.drum_kit) if drums else (0, track.program)
+    options = []
+    if track.soundfont_path:
+        options.append((track.sf2_bank, track.sf2_preset))
+    if track.midi_bank and not drums:
+        options.extend((b, program) for b in (track.midi_bank, track.midi_bank >> 7) if b and b != 128)
+    options.append((bank, program))
+    for coordinates in options:
+        for preset in presets:
+            if (preset.bank, preset.program) == coordinates:
+                return preset
+    return next((p for p in presets if p.bank == bank), presets[0])
