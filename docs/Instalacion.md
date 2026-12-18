@@ -1,4 +1,4 @@
-# DoMIDICOMP v0.21 — Offline & Portable Edition
+# DoMIDICOMP v0.22 — Offline & Portable Edition
 
 ## Actualización de arranque
 
@@ -8,11 +8,11 @@ Si ya tienes el flujo de Windows en el repositorio, conserva `.github` y sigue `
 python -c "from app import Composer; from install_check import check_interface; check_interface(Composer)"
 ```
 
-El comando cierra la interfaz tras verificarla y devuelve código 0 si todo está bien. En la compilación, los informes de cada ejecutable deben incluir `"mixer_ok": true`. La verificación utiliza el proyecto inicial y mantiene tus preferencias de tema.
+El comando cierra la interfaz tras verificarla y devuelve código 0 si todo está bien. En la compilación, los informes de cada ejecutable deben incluir `"mixer_ok": true`. La verificación utiliza el proyecto inicial y mantiene tus preferencias de tema. También registra el contexto DPI real de la ventana, resolución, PPP y escala Tk en el campo `dpi`. La compilación exige `dpi_ok: true` y una ventana consciente de DPI. Se mantiene el manifiesto estándar de PyInstaller.
 
 ## Estado de esta entrega
 
-Este ZIP contiene el proyecto de desarrollo y las herramientas para generar los paquetes de Windows x64. La validación en Linux se recoge en `PRUEBAS_v0.21.txt`. Quedan pendientes la compilación, la medición del tamaño final y las pruebas en Windows.
+Este ZIP contiene el proyecto de desarrollo y las herramientas para generar los paquetes de Windows x64. La validación en Linux se recoge en `PRUEBAS_v0.22.txt`. Quedan pendientes la compilación, la medición del tamaño final y las pruebas en Windows.
 
 ## Tipografías
 
@@ -20,14 +20,14 @@ Los rótulos integrados ya están en `app/assets/ui_captions.json`. El paquete s
 
 ## Opción A — Generar los dos paquetes en GitHub Actions
 
-1. Extrae el ZIP. Crea un repositorio **privado** de GitHub, si no deseas publicar el código. Habilita GitHub Actions. Sube el contenido de la carpeta `DoMIDICOMP_v0.21` a la raíz del repositorio, incluida la carpeta oculta `.github/workflows/` (GitHub Desktop o `git add -A` son formas de conservarla).
-2. En la pestaña **Actions**, selecciona **DoMIDICOMP 0.21 - Windows offline release** y pulsa **Run workflow** en la rama que contiene el proyecto. El proceso descarga y compila dependencias en un servidor Windows; no usa el PC del usuario final. Puede consumir minutos de Actions de tu cuenta.
-3. Cuando la ejecución esté en verde, descarga el artefacto `DoMIDICOMP-v0.21-Windows-x64`. Dentro estarán el instalador, el ZIP portable, el informe de tamaños y los hashes SHA-256. Si falla, descarga `DoMIDICOMP-v0.21-diagnostics` si está disponible y consulta el registro de la ejecución. No distribuyas un resultado fallido.
+1. Extrae el ZIP. Crea un repositorio **privado** de GitHub, si no deseas publicar el código. Habilita GitHub Actions. Sube el contenido de la carpeta `DoMIDICOMP_v0.22` a la raíz del repositorio, incluida la carpeta oculta `.github/workflows/` (GitHub Desktop o `git add -A` son formas de conservarla).
+2. En la pestaña **Actions**, selecciona **DoMIDICOMP 0.22 - Windows offline release** y pulsa **Run workflow** en la rama que contiene el proyecto. El proceso descarga y compila dependencias en un servidor Windows; no usa el PC del usuario final. Puede consumir minutos de Actions de tu cuenta.
+3. Cuando la ejecución esté en verde, descarga el artefacto `DoMIDICOMP-v0.22-Windows-x64`. Dentro estarán el instalador, el ZIP portable, el informe de tamaños y los hashes SHA-256. Si falla, descarga `DoMIDICOMP-v0.22-diagnostics` si está disponible y consulta el registro de la ejecución. No distribuyas un resultado fallido.
 4. Conserva también el paquete de fuentes FFmpeg/LAME y los avisos de licencia si redistribuyes los binarios. Revisa las licencias y fuentes correspondientes de todos los componentes antes de una publicación pública.
 
 ## Opción B — Compilar en un equipo Windows de desarrollo
 
-Requiere Windows x64, Internet **solo para esta preparación**, Python 3.12 x64 con Tkinter, MSYS2 MINGW64, Inno Setup 6 (versión reciente) y espacio para compilar. Elige una ruta sin espacios para el árbol de compilación de MSYS2, por ejemplo `C:\dev\DoMIDICOMP_v0.21`. El equipo de desarrollo sí puede necesitar varios GB de espacio temporal; no es un requisito de instalación del programa final.
+Requiere Windows x64, Internet **solo para esta preparación**, Python 3.12 x64 con Tkinter, MSYS2 MINGW64, Inno Setup 6 (versión reciente) y espacio para compilar. Elige una ruta sin espacios para el árbol de compilación de MSYS2, por ejemplo `C:\dev\DoMIDICOMP_v0.22`. El equipo de desarrollo sí puede necesitar varios GB de espacio temporal; no es un requisito de instalación del programa final.
 
 En la terminal MSYS2 MINGW64, desde la raíz del proyecto:
 
@@ -49,9 +49,9 @@ El script usa PyInstaller `onedir`, conserva las bibliotecas de audio locales, p
 
 ## Uso final (una vez generados los binarios)
 
-**Instalador:** ejecuta `DoMIDICOMP_v0.21_Setup_x64.exe`. Elige carpeta (por defecto, una subcarpeta DoMIDICOMP junto al instalador), acceso directo opcional y si quieres abrirlo al terminar. No requiere privilegios de administrador por defecto. Incluye desinstalador. No hay descargas, pip, compilación ni instalación de Python en el sistema.
+**Instalador:** ejecuta `DoMIDICOMP_v0.22_Setup_x64.exe`. Elige carpeta (por defecto, una subcarpeta DoMIDICOMP junto al instalador), acceso directo opcional y si quieres abrirlo al terminar. No requiere privilegios de administrador por defecto. Incluye desinstalador. No hay descargas, pip, compilación ni instalación de Python en el sistema.
 
-**Portable:** extrae todo `DoMIDICOMP_v0.21_Portable_x64.zip` a una carpeta escribible, incluso una memoria USB, y abre `DoMIDICOMP.exe`. Mantén las carpetas `recursos/` y `runtime/` junto al ejecutable. El archivo `portable.flag` hace que las preferencias se guarden en `config/`. Los proyectos y las SoundFonts personalizadas se guardan donde el usuario elija; las rutas absolutas de SF2 externas no se trasladan automáticamente entre PCs.
+**Portable:** extrae todo `DoMIDICOMP_v0.22_Portable_x64.zip` a una carpeta escribible, incluso una memoria USB, y abre `DoMIDICOMP.exe`. Mantén las carpetas `recursos/` y `runtime/` junto al ejecutable. El archivo `portable.flag` hace que las preferencias se guarden en `config/`. Los proyectos y las SoundFonts personalizadas se guardan donde el usuario elija; las rutas absolutas de SF2 externas no se trasladan automáticamente entre PCs.
 
 ## Validación final recomendada
 

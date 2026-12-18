@@ -9,9 +9,8 @@ from dpi_support import (
 
 
 class DpiWindowFitTests(unittest.TestCase):
-    def test_1080p_125_percent_uses_virtual_work_area(self):
-        # Windows exposes an approximately 1536x864 desktop to a DPI-unaware
-        # process on a 1920x1080 monitor at 125%; taskbar is excluded here.
+    def test_smaller_physical_work_area_remains_usable(self):
+        # A genuinely smaller monitor still uses the compact layout.
         fit = calculate_window_fit(1536, 864, work_area=(0, 0, 1536, 832))
         self.assertTrue(fit.compact)
         self.assertEqual((fit.width, fit.height), (1350, 774))
@@ -63,13 +62,13 @@ class DpiWindowFitTests(unittest.TestCase):
         manifest_path = Path(__file__).resolve().parents[1] / "build_tools/midi_composer.manifest"
         root = ET.parse(manifest_path).getroot()
         ns2005 = "http://schemas.microsoft.com/SMI/2005/WindowsSettings"
-        ns2017 = "http://schemas.microsoft.com/SMI/2017/WindowsSettings"
+        ns2016 = "http://schemas.microsoft.com/SMI/2016/WindowsSettings"
         dpi_aware = root.find(f".//{{{ns2005}}}dpiAware")
-        gdi_scaling = root.find(f".//{{{ns2017}}}gdiScaling")
+        dpi_awareness = root.find(f".//{{{ns2016}}}dpiAwareness")
         self.assertIsNotNone(dpi_aware)
-        self.assertEqual(dpi_aware.text, "false")
-        self.assertIsNotNone(gdi_scaling)
-        self.assertEqual(gdi_scaling.text, "true")
+        self.assertEqual(dpi_aware.text, "true")
+        self.assertIsNotNone(dpi_awareness)
+        self.assertEqual(dpi_awareness.text, "PerMonitorV2, PerMonitor")
 
     def test_exe_builder_uses_pyinstaller_default_manifest(self):
         from pathlib import Path
@@ -100,7 +99,7 @@ class DpiResponsiveGuiTests(unittest.TestCase):
         root.update()
         return root
 
-    def test_1080p_125_layout_keeps_mixer_strip_fully_visible(self):
+    def test_compact_layout_keeps_mixer_strip_fully_visible(self):
         root = self._make_app((0, 0, 1536, 832))
         self.assertTrue(root.compact_layout)
         self.assertTrue(root.mixer_visible)

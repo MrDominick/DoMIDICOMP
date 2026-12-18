@@ -1,4 +1,4 @@
-"""DoMIDICOMP v0.21 - custom toolbar, instrument and pixel-art icons.
+"""DoMIDICOMP v0.22 - custom toolbar, instrument and pixel-art icons.
 
 Run with: python app.py
 Requires Python 3.10+ with Tkinter; no pip packages needed.
@@ -34,7 +34,7 @@ from music_scales import (PITCH_CLASSES, SCALE_NAMES, DISPLAY_SCALE_NAMES,
                           is_pitch_in_scale, snap_pitch)
 from pixel_fonts import PixelTypography, register_local_fonts
 from dpi_support import (configure_windows_dpi_compatibility, calculate_window_fit,
-                         get_primary_work_area, mixer_heights)
+                         get_primary_work_area, mixer_heights, configure_tk_pixel_scaling)
 
 BG = "#eff3f8"
 NAV = "#1a2b45"
@@ -109,14 +109,15 @@ class MidiOutput:
 
 class Composer(tk.Tk):
     def __init__(self):
-        # Must run before Tk creates a native window.  Windows will scale the
-        # complete pixel-based interface coherently at 125%, 150%, etc.
+        # Request physical-pixel coordinates before the first Tk window.
+        # Pin the pixel-art design's point fonts before any controls are created.
         self.dpi_mode = configure_windows_dpi_compatibility()
         register_local_fonts()
         super().__init__()
+        self.ui_scaling = configure_tk_pixel_scaling(self, self.dpi_mode)
         self.typography = PixelTypography(self)
         self._caption = self.typography.captions.apply
-        self.title("DoMIDICOMP · v0.21")
+        self.title("DoMIDICOMP · v0.22")
         self.theme_name = load_theme()
         self.configure(bg=BG)
         self.window_fit = calculate_window_fit(
@@ -169,7 +170,7 @@ class Composer(tk.Tk):
         self._transport_finished = False
         self._transport_error = None
         self.preview_handles = []
-        # On very short effective desktops (e.g. 720p with 150% scaling),
+        # On very short desktops,
         # keep the note editor usable by starting with the dock collapsed.
         # The Mixer is still available with the header button / Ctrl+M.
         self.mixer_visible = self.window_fit.height >= 700
@@ -313,9 +314,9 @@ class Composer(tk.Tk):
         return self._pixel_refs[key]
 
     def _large_accessory_scale(self):
-        # The 48px source sprites are already larger than the other toolbar
-        # sprites. Use 96px on spacious windows; 48px on compact desktops.
-        return 2 if self.winfo_width() >= 1500 and self.winfo_height() >= 800 else 1
+        # 48px theme controls fit within the editor-mode buttons at 1080p.
+        # Reserve the exact 2x enlargement for substantially larger desktops.
+        return 2 if self.winfo_width() >= 2400 and self.winfo_height() >= 1300 else 1
 
     def _pixel_font(self, role, compact=False):
         return self.typography.font(role, compact)
@@ -333,7 +334,7 @@ class Composer(tk.Tk):
             self.brand_version_label.configure(bg='#000000', fg='#b8cce3')
         if hasattr(self, 'mode_buttons'):
             self._style_mode_buttons()
-            self._caption(self.brand_version_label, 'v0.21', color='#b8cce3')
+            self._caption(self.brand_version_label, 'v0.22', color='#b8cce3')
             self._caption(self.instrument_title, 'INSTRUMENTOS', color=self.theme_paint(TEXT))
             self._caption(self.note_title, 'NOTA', color=self.theme_paint(TEXT))
             self._caption(self.play_btn, 'Pausar' if self.playing else 'Reproducir', self._pixel('play'))
@@ -402,7 +403,7 @@ class Composer(tk.Tk):
         brand = tk.Frame(header, bg='#000000')
         self.brand_frame = brand
         brand.pack(side='right', padx=6)
-        self.brand_version_label = tk.Label(brand, text='v0.21', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
+        self.brand_version_label = tk.Label(brand, text='v0.22', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
         self.brand_version_label.place(relx=1, x=-1, y=0, anchor='ne')
         self.brand_title_label = tk.Label(brand, image=self._pixel('logo_small'), bg='#000000', bd=0)
         self.brand_title_label.pack(side='top',pady=(16,0))
@@ -1423,7 +1424,7 @@ class Composer(tk.Tk):
         self.geometry(fit.geometry)
 
     def _add_mixer_pane(self):
-        """Add the dock using a height proportional to the available window."""
+        """Add a fixed-pixel-height dock; the editor takes surplus space."""
         self.workspace.add(
             self.mixer_panel,
             minsize=self._mixer_min_height,
@@ -1448,6 +1449,7 @@ class Composer(tk.Tk):
 
     def fit_window_to_screen(self):
         """Recalculate startup geometry for the current desktop resolution."""
+        self.ui_scaling = configure_tk_pixel_scaling(self, self.dpi_mode)
         fit = calculate_window_fit(
             self.winfo_screenwidth(), self.winfo_screenheight(),
             work_area=get_primary_work_area())
@@ -1819,7 +1821,7 @@ class Composer(tk.Tk):
 
     def _update_title(self):
         name = os.path.basename(self.project_path) if self.project_path else "Sin título"
-        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.21")
+        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.22")
 
     def push_undo(self):
         self.undo_stack.append((copy.deepcopy(self.project), self.active_track_id))

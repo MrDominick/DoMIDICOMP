@@ -1,4 +1,4 @@
-COMPONENTES DE TERCEROS — DoMIDICOMP v0.21
+COMPONENTES DE TERCEROS — DoMIDICOMP v0.22
 Python/Tcl/Tk y PyInstaller: licencias y avisos incluidos por sus distribuidores;
 Python: https://www.python.org/downloads/ y https://docs.python.org/3/license.html
 Tcl/Tk: https://www.tcl-lang.org/ ; PyInstaller: https://pyinstaller.org/

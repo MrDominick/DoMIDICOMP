@@ -1,4 +1,4 @@
-# DoMIDICOMP v0.21
+# DoMIDICOMP v0.22
 
 ## Reconocer los instrumentos de un MIDI
 
@@ -33,6 +33,12 @@ Guarda el proyecto en `.mcp` para conservar la ruta de la SoundFont, su banco y 
 Pulsa **Exportar** o Ctrl+Mayús+S y elige MIDI, WAV, MP3 o FLAC. WAV es PCM estéreo de 44,1 kHz y 16 bits. MP3 usa 320 kb/s y FLAC comprime sin pérdida. La exportación de audio usa FluidSynth y el banco GM disponible para pistas sin SoundFont propia. Si el banco no contiene una variación solicitada se usa el sonido GM base. El timbre puede diferir de la salida de Windows.
 
 El audio respeta volumen, panorama, reverb, eco, Mute y Solo. Incluye tres segundos de cola. La importación conserva el primer tempo y el primer compás. El editor no reproduce toda la automatización ni los mensajes exclusivos de fabricantes.
+
+## Resolución y escala de Windows
+
+DoMIDICOMP v0.22 solicita un contexto DPI por monitor antes de crear la ventana en Windows 10/11. Su interfaz usa los píxeles reales disponibles y fija la conversión de texto de Tk a los 96 ppp del diseño. En Full HD a 125 %, los iconos pixel art, la cuadrícula y las pistas del mixer conservan sus tamaños del diseño al 100 %. La barra de transporte usa los iconos de sol y luna de 48 píxeles en Full HD. En ventanas de al menos 2400 × 1300 píxeles, esos sprites pueden ampliarse al doble exacto. Los diálogos del sistema y la barra de título siguen la configuración de Windows.
+
+Maximiza para aprovechar el espacio de composición. El mixer mantiene su altura inicial de hasta 330 píxeles, ajustable por su separador. Ctrl+M oculta o muestra el mixer y Ctrl+0 recalcula la ventana según el área de trabajo disponible. Al cambiar la escala de Windows con el programa abierto, reinicia DoMIDICOMP si fuera necesario. Evita la anulación de escala PPP en las propiedades de compatibilidad del ejecutable. En sistemas Windows antiguos se utiliza el modo de DPI disponible más cercano al diseño.
 
 ## Tipografías y archivos
 

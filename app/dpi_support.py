@@ -1,69 +1,129 @@
-"""Windows DPI compatibility and responsive window sizing for Tkinter.
+"""Native-resolution Windows pixel UI and responsive window sizing.
 
-Tkinter applications that are DPI-unaware are normally bitmap-scaled by Windows.
-On Windows 10 1809+ and Windows 11, UNAWARE_GDISCALED keeps that compatible sizing
-model while asking Windows to improve GDI text/primitive scaling.  This is a
-pragmatic fit for this pixel-based Tk UI: every widget, canvas and custom-drawn
-control is scaled consistently by Windows instead of mixing point fonts with
-unscaled pixel geometry.
-
-The window itself is sized against Tk's effective screen dimensions.  For a
-DPI-unaware/GDI-scaled process those dimensions are DPI-virtualized, so a
-1080p display at 125% is treated approximately as a 1536x864 logical workspace.
+The old DPI-unaware GDI mode let Windows enlarge every sprite and canvas at
+125%. Request a per-monitor aware window instead; the Tk UI is deliberately
+drawn at its existing 96-DPI design scale in physical pixels. System dialogs
+and non-client window decorations can still follow Windows accessibility DPI.
 """
 from __future__ import annotations
 
 import ctypes
-import os
 import sys
 from dataclasses import dataclass
 
+
 _DPI_SETUP_DONE = False
 _DPI_SETUP_RESULT = "not-configured"
+DESIGN_DPI = 96
+DESIGN_TK_SCALING = DESIGN_DPI / 72.0
+
+# Windows handles defined in windef.h; no startup manifest changes needed.
+_DPI_CONTEXTS = ((-4, "per-monitor-v2"), (-3, "per-monitor"), (-2, "system-aware"))
+
+
+def _win_function(dll, name, args, result):
+    fn = getattr(dll, name, None)
+    if fn is not None:
+        fn.argtypes = args
+        fn.restype = result
+    return fn
+
+
+def _request_windows_dpi(user32):
+    """Run before the first Tk HWND; accept older Windows API fallbacks."""
+    process = _win_function(user32, "SetProcessDpiAwarenessContext",
+                            [ctypes.c_void_p], ctypes.c_int)
+    if process is not None:
+        for context, name in _DPI_CONTEXTS:
+            if process(ctypes.c_void_p(context)):
+                return name
+            # A manifest or the bootloader may already have fixed the process.
+            # A thread context can still select awareness for this UI thread.
+            if ctypes.get_last_error() == 5:
+                break
+
+    thread = _win_function(user32, "SetThreadDpiAwarenessContext",
+                           [ctypes.c_void_p], ctypes.c_void_p)
+    if thread is not None:
+        for context, name in _DPI_CONTEXTS:
+            if thread(ctypes.c_void_p(context)):
+                # Keep this context for the entire Tk UI thread.
+                return name + "-thread"
+
+    # Windows 8.1 fallback (modern Windows uses the contexts above).
+    try:
+        shcore = ctypes.WinDLL("shcore", use_last_error=True)
+        setter = _win_function(shcore, "SetProcessDpiAwareness", [ctypes.c_int], ctypes.c_long)
+        if setter is not None and setter(2) == 0:  # PROCESS_PER_MONITOR_DPI_AWARE
+            return "per-monitor-legacy"
+    except (AttributeError, OSError):
+        pass
+    legacy = _win_function(user32, "SetProcessDPIAware", [], ctypes.c_int)
+    if legacy is not None and legacy():
+        return "system-aware-legacy"
+    return "windows-existing"
 
 
 def configure_windows_dpi_compatibility() -> str:
-    """Request GDI-scaled DPI-unaware mode before Tk creates its first HWND.
-
-    Windows performs monitor scaling for the complete Tk window tree, avoiding
-    the common mismatch where Tk point fonts grow but its pixel-based canvases,
-    sliders and padding do not.  On older Windows builds, the process keeps its
-    default DPI-unaware behavior (which is still system-scaled).
-    """
+    """Enable native pixels before Tk initializes; cache only the setup result."""
     global _DPI_SETUP_DONE, _DPI_SETUP_RESULT
     if _DPI_SETUP_DONE:
         return _DPI_SETUP_RESULT
     _DPI_SETUP_DONE = True
-
-    if os.name != "nt" and sys.platform != "win32":
+    if sys.platform != "win32":
         _DPI_SETUP_RESULT = "native"
         return _DPI_SETUP_RESULT
-
     try:
         user32 = ctypes.WinDLL("user32", use_last_error=True)
-        setter = getattr(user32, "SetProcessDpiAwarenessContext", None)
-        if setter is not None:
-            setter.argtypes = [ctypes.c_void_p]
-            setter.restype = ctypes.c_bool
-            # DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED = (HANDLE)-5.
-            if setter(ctypes.c_void_p(-5)):
-                _DPI_SETUP_RESULT = "unaware-gdi-scaled"
-                return _DPI_SETUP_RESULT
-
-            # ERROR_ACCESS_DENIED means the process context was already fixed
-            # (for example, by an executable manifest). Do not try to override it.
-            error = ctypes.get_last_error()
-            if error == 5:
-                _DPI_SETUP_RESULT = "already-configured"
-                return _DPI_SETUP_RESULT
-
-        # On older Windows versions, keep the default DPI-unaware mode. Avoid
-        # switching to system-aware mode: the UI uses pixel-based custom drawing
-        # and is designed to be scaled consistently by the OS.
-        _DPI_SETUP_RESULT = "windows-default"
+        _DPI_SETUP_RESULT = _request_windows_dpi(user32)
     except (AttributeError, OSError, TypeError, ValueError):
-        _DPI_SETUP_RESULT = "windows-default"
+        _DPI_SETUP_RESULT = "windows-existing"
     return _DPI_SETUP_RESULT
+
+
+def configure_tk_pixel_scaling(root, dpi_mode):
+    """Apply 100% design metrics to Tk point fonts before creating UI widgets.
+
+    Negative font sizes, PhotoImage, canvas coordinates and fixed-pixel
+    dimensions already use pixels. Only Tk's points-to-pixels conversion
+    needs normalization. Native Linux/macOS behavior remains unchanged.
+    """
+    if dpi_mode != "native":
+        root.tk.call("tk", "scaling", DESIGN_TK_SCALING)
+    return float(root.tk.call("tk", "scaling"))
+
+
+def window_dpi_info(root):
+    """Record actual window awareness (not merely the requested mode).
+
+    The Windows build's smoke test uses this to reject a virtualized EXE.
+    """
+    info = {"mode": root.dpi_mode,
+            "screen_pixels": [root.winfo_screenwidth(), root.winfo_screenheight()],
+            "tk_scaling": float(root.tk.call("tk", "scaling")),
+            "window_awareness": None, "window_dpi": None}
+    if sys.platform != "win32":
+        return info
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        hwnd = ctypes.c_void_p(root.winfo_id())
+        ctx = _win_function(user32, "GetWindowDpiAwarenessContext",
+                            [ctypes.c_void_p], ctypes.c_void_p)
+        awareness = _win_function(user32, "GetAwarenessFromDpiAwarenessContext",
+                                  [ctypes.c_void_p], ctypes.c_int)
+        dpi = _win_function(user32, "GetDpiForWindow", [ctypes.c_void_p], ctypes.c_uint)
+        if ctx is not None and awareness is not None:
+            value = awareness(ctx(hwnd))
+            info["window_awareness"] = value if value >= 0 else None
+        if dpi is not None:
+            info["window_dpi"] = dpi(hwnd) or None
+        if info["window_awareness"] is None:
+            legacy = _win_function(user32, "IsProcessDPIAware", [], ctypes.c_int)
+            if legacy is not None:
+                info["window_awareness"] = 1 if legacy() else 0
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+    return info
 
 
 @dataclass(frozen=True)
@@ -86,9 +146,8 @@ class WindowFit:
 def get_primary_work_area() -> tuple[int, int, int, int] | None:
     """Return the primary monitor work area as (x, y, width, height) on Windows.
 
-    SystemParametersInfo is called after the DPI compatibility mode is set, so
-    Windows returns coordinates in the same effective coordinate space that Tk
-    uses for this process. The taskbar is excluded from the work area.
+    SystemParametersInfo is called in the DPI-aware UI thread, so
+    Windows returns coordinates in the same pixel space that Tk uses. The taskbar is excluded from the work area.
     """
     if sys.platform != "win32":
         return None
@@ -127,9 +186,9 @@ def calculate_window_fit(
 ) -> WindowFit:
     """Fit the app to the effective desktop, leaving room for OS chrome.
 
-    ``screen_width`` and ``screen_height`` are Tk's coordinates. In the
-    Windows GDI-scaled compatibility mode they are DPI-virtualized (for example
-    a 1920x1080 display at 125% is approximately 1536x864). When available,
+    ``screen_width`` and ``screen_height`` are Tk's current pixel coordinates.
+    With a DPI-aware window a 1920x1080 display stays 1920x1080 at 125%.
+    When available,
     ``work_area`` excludes the Windows taskbar. The window's own title bar and a
     small safety margin are reserved before selecting its client height.
     """
@@ -141,7 +200,7 @@ def calculate_window_fit(
         work_width = max(480, work_width)
         work_height = max(340, work_height)
         # Reserve title-bar/border height while keeping the full editor dock
-        # visible on the common 1080p / 125% desktop profile.
+        # visible even on smaller displays.
         horizontal_reserve = max(24, round(work_width * 0.02))
         vertical_reserve = max(52, round(work_height * 0.07))
         available_width = work_width - horizontal_reserve * 2
@@ -190,8 +249,8 @@ def mixer_heights(window_height: int) -> tuple[int, int, int]:
     """Return (default dock height, dock minimum, editor minimum)."""
     h = max(340, int(window_height))
     # The dock needs enough room for its fixed-height channel strips (258 px)
-    # plus its heading, horizontal navigator and outer padding.  A 44% share
-    # keeps the full Mixer visible on the common 1080p/125% effective desktop.
+    # plus its heading and navigator. Cap the default at 330 physical pixels
+    # so additional height on larger displays belongs to the note editor.
     default = min(330, max(190, round(h * 0.43)))
     mixer_min = min(140, max(105, round(default * 0.40)))
     editor_min = min(120, max(82, round(h * 0.11)))

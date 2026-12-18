@@ -13,6 +13,7 @@ def check_interface(composer_class=None):
     import tkinter as tk
     from midi_core import PALETTE
     from pixel_fonts import CaptionRenderer
+    from dpi_support import window_dpi_info, DESIGN_TK_SCALING
     from visual_theme import strip_palette
 
     required = {'base', 'head', 'border', 'inactive_border', 'text', 'muted',
@@ -30,6 +31,15 @@ def check_interface(composer_class=None):
         from app import Composer as composer_class
     root = composer_class()
     try:
+        root.update_idletasks()
+        dpi = window_dpi_info(root)
+        if sys.platform == 'win32':
+            if dpi['window_awareness'] not in (1, 2):
+                raise RuntimeError(f'La ventana sigue virtualizada por Windows: {dpi}')
+            if dpi['mode'].startswith('per-monitor') and dpi['window_awareness'] != 2:
+                raise RuntimeError(f'Windows alteró el contexto DPI de la ventana: {dpi}')
+            if abs(dpi['tk_scaling'] - DESIGN_TK_SCALING) > .03:
+                raise RuntimeError(f'Escala de los textos incorrecta: {dpi}')
         root.withdraw()
         errors = []
         root.report_callback_exception = lambda typ, exc, tb: errors.append(exc)
@@ -51,10 +61,11 @@ def check_interface(composer_class=None):
             raise RuntimeError(f'Error al iniciar el mixer: {errors[0]}') from errors[0]
         captions = CaptionRenderer(root, {})
         label = tk.Label(root)
-        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.21'):
+        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.22'):
             captions.apply(label, text)
             if not label.cget('image'):
                 raise RuntimeError(f'Falta el rótulo integrado «{text}».')
+        return dpi
     finally:
         root.on_exit()
 
@@ -81,7 +92,7 @@ def check_installation(require_local=True, composer_class=None):
     demo = import_midi(base / 'ejemplos' / 'Instrumentos_v020.mid')
     if len(GM_NAMES) != 128 or [t.program for t in demo.tracks] != [71, 68, 12, 42, 10, -1]:
         raise RuntimeError('No se pudieron reconocer los instrumentos del MIDI incluido.')
-    check_interface(composer_class)
+    dpi = check_interface(composer_class)
     ffmpeg = find_ffmpeg()
     if not ffmpeg or (require_local and not Path(ffmpeg).resolve().is_relative_to(base / 'runtime' / 'ffmpeg')):
         raise RuntimeError('No se encontró el FFmpeg local.')
@@ -109,7 +120,7 @@ def check_installation(require_local=True, composer_class=None):
                 flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
                 subprocess.run([ffmpeg, '-v', 'error', '-i', str(dest), '-f', 'null', '-'],
                                check=True, capture_output=True, creationflags=flags)
-    return {'ok': True, 'mixer_ok': True, 'formats': ['WAV', 'MP3', 'FLAC'], 'ffmpeg': ffmpeg, 'fluidsynth': dll}
+    return {'ok': True, 'mixer_ok': True, 'dpi_ok': True, 'dpi': dpi, 'formats': ['WAV', 'MP3', 'FLAC'], 'ffmpeg': ffmpeg, 'fluidsynth': dll}
 
 
 def run_check(result_file, composer_class=None):

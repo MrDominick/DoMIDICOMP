@@ -1,6 +1,6 @@
-DoMIDICOMP v0.21 — Offline & Portable Edition (Windows x64)
+DoMIDICOMP v0.22 — Offline & Portable Edition (Windows x64)
 
-INSTALADOR: abre DoMIDICOMP_v0.21_Setup_x64.exe, elige carpeta y accesos directos.
+INSTALADOR: abre DoMIDICOMP_v0.22_Setup_x64.exe, elige carpeta y accesos directos.
 PORTABLE: extrae todo el ZIP a una carpeta escribible y abre DoMIDICOMP.exe.
 No se requiere Internet, Python, FFmpeg instalado en el sistema ni compilación.
 No separes DoMIDICOMP.exe de las carpetas recursos/ y runtime/.
@@ -19,3 +19,7 @@ Al elegir SF2 puedes buscar el instrumento del banco y confirmar con Aplicar.
 Los rótulos pixel art vienen integrados. Los botones se iluminan al pasar
 el cursor y se oscurecen al pulsarlos. Un contorno indica la selección.
 El selector de tema muestra el tema activo sin cambiar sus dimensiones.
+
+En Full HD al 125%, la interfaz conserva sus tamaños en píxeles de diseño.
+Maximiza para disponer de más editor; Ctrl+M oculta/muestra el mixer. Si
+cambias el DPI con la aplicación abierta, reiníciala si fuera necesario.

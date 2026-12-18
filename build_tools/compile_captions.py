@@ -19,7 +19,7 @@ CAPTIONS = {
                    'Nuevo', 'Abrir', 'Guardar', 'Reproducir', 'Pausar', 'Detener', 'CLARO', 'OSCURO', 'Aplicar', 'Cancelar')),
     'Qaroxe': (16, ('INSTRUMENTOS', 'NOTA', 'PISTAS', 'MOSTRAR MIXER', 'OCULTAR MIXER', 'ELEGIR INSTRUMENTO')),
     'Tiny Islanders': (28, ('Mario Paint', 'Piano Roll')),
-    "Wayfarer's Toy Box": (14, ('v0.21',)),
+    "Wayfarer's Toy Box": (14, ('v0.22',)),
 }
 
 
