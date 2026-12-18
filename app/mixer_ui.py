@@ -10,7 +10,7 @@ import tkinter as tk
 from tkinter import ttk, font as tkfont
 from instruments import instrument_name, instrument_detail
 from instrument_picker import fit_text
-from visual_theme import ColorSlider, LIGHT, DARK, apply_widget_tree, shade, strip_palette, ToolTip, ActivityMeter
+from visual_theme import ColorSlider, LIGHT, DARK, apply_widget_tree, shade, strip_palette, ToolTip, ActivityMeter, PixelButton
 
 NAV = '#1a2b45'
 BG = '#e8eef7'
@@ -55,17 +55,17 @@ class MixerPanel(tk.Frame):
         self.nav_title = tk.Label(nav, text='PISTAS', bg='#d9e5f5', fg=TEXT,
                                   font=app._pixel_font('heading', True))
         self.nav_title.pack(side='left', padx=(12, 7))
-        self.left_button = tk.Button(nav, text='◀', command=lambda: self.scroll_tracks(-1),
+        self.left_button = PixelButton(nav, text='◀', command=lambda: self.scroll_tracks(-1),
                   bg=WHITE, fg=TEXT, relief='flat', bd=0, width=3,
                   cursor='hand2')
         self.left_button.pack(side='left', padx=(0, 4), pady=5)
-        self.hide_button = tk.Button(nav,text='OCULTAR MIXER',image=app._pixel('mixer', 1),compound='left',command=app.toggle_mixer,bg='#7626a9',fg=WHITE,activebackground='#5e1c88',activeforeground=WHITE,bd=0,font=app._pixel_font('heading', True),padx=5,pady=1,cursor='hand2')
+        self.hide_button = PixelButton(nav,text='OCULTAR MIXER',image=app._pixel('mixer', 1),compound='left',command=app.toggle_mixer,bg='#7626a9',fg=WHITE,activebackground='#5e1c88',activeforeground=WHITE,bd=0,font=app._pixel_font('heading', True),padx=5,pady=1,cursor='hand2')
         self.app._caption(self.hide_button, 'OCULTAR MIXER', self.app._pixel('mixer', 1))
         self.hide_button.pack(side='right',padx=5,pady=2)
         ToolTip(self.hide_button,'Ocultar el Mixer (Ctrl+M)')
         self.nav_bar = ttk.Scrollbar(nav, orient='horizontal', command=self._xscroll)
         self.nav_bar.pack(side='left', fill='x', expand=True, pady=8)
-        self.right_button = tk.Button(nav, text='▶', command=lambda: self.scroll_tracks(1),
+        self.right_button = PixelButton(nav, text='▶', command=lambda: self.scroll_tracks(1),
                   bg=WHITE, fg=TEXT, relief='flat', bd=0, width=3,
                   cursor='hand2')
         self.right_button.pack(side='left', padx=(4, 6), pady=5)
@@ -206,7 +206,7 @@ class MixerPanel(tk.Frame):
                         font=('Segoe UI Semibold' if bold else 'Segoe UI', size), **kwargs)
 
     def _button(self, parent, caption, callback, primary=False, width=None):
-        return tk.Button(parent, text=caption, command=callback, relief='flat', bd=0,
+        return PixelButton(parent, text=caption, command=callback, relief='flat', bd=0,
                          bg=BLUE if primary else '#eaf0f9',
                          fg=WHITE if primary else TEXT, activebackground='#d1e2fb',
                          cursor='hand2', font=('Segoe UI', 8), padx=4, pady=3, width=width)
@@ -318,6 +318,7 @@ class MixerPanel(tk.Frame):
             if self._toggle_state.get((tid, field)) != key:
                 button.configure(bg=color if active else inactive_bg,
                                  fg='#101712' if active else inactive_fg)
+                button.set_selected(active, '#ffc4be' if field == 'mute' else '#ffe28a')
                 self._toggle_state[(tid, field)] = key
 
     def focus_track(self, track_id):
@@ -372,7 +373,7 @@ class MixerPanel(tk.Frame):
             widget.place(x=x,y=y,width=w,height=h)
             return widget
         def button(parent, text, callback, x, y, w, h, role='control', font=strong):
-            widget = tk.Button(parent, text=text, command=callback, font=font, bd=0,
+            widget = PixelButton(parent, text=text, command=callback, font=font, bd=0,
                                relief='flat', overrelief='flat', highlightthickness=1,
                                padx=0, pady=0, cursor='hand2', takefocus=1)
             widget._strip_role = role

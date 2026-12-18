@@ -76,7 +76,7 @@ class PixelUI18Tests(unittest.TestCase):
         a=self.a
         for w,h in ((1350,774),(920,680)):
             a.geometry(f'{w}x{h}+0+0');a.update()
-            for b in a._header_buttons+[a.font_button]:
+            for b in a._header_buttons:
                 self.assertTrue(b.winfo_ismapped())
                 self.assertEqual(b.winfo_width(),b.winfo_reqwidth())
             self.assertTrue(a.theme_button.winfo_ismapped())
@@ -87,12 +87,13 @@ class PixelUI18Tests(unittest.TestCase):
         for theme,p in (('dark',DARK),('light',LIGHT),('dark',DARK)):
             a.theme_name=theme;a._apply_theme(False);a.update()
             for btn,prog in a.preset_buttons:
-                self.assertEqual(btn.cget('bg'),p['instrument_selected'] if prog==a.track().program else p['instrument_button'])
+                self.assertEqual(btn.normal_color('background'),p['instrument_selected'] if prog==a.track().program else p['instrument_button'])
                 self.assertEqual(btn.cget('fg'),p['instrument_text'])
             self.assertEqual(a.project.to_dict(),before)
 
-    def test_font_import_cancel_preserves_project(self):
+    def test_font_import_button_removed(self):
         a=self.a;before=a.project.to_dict()
-        with patch('app.filedialog.askopenfilenames',return_value=()),patch('app.import_fonts') as imp:
-            a.font_button.invoke();imp.assert_not_called()
+        self.assertFalse(hasattr(a, 'font_button'))
+        self.assertFalse(hasattr(a, '_import_ui_fonts'))
+        self.assertFalse(a.bind_all('<Control-Shift-F>'))
         self.assertEqual(a.project.to_dict(),before)

@@ -54,7 +54,7 @@ class ThemeGuiTests(unittest.TestCase):
                     self.assertEqual(app.theme_name,'dark')
                     self.assertEqual(app.cget('bg'), DARK['background'])
                     self.assertEqual(app.canvas.cget('bg'), DARK['panel'])
-                    self.assertIn('CLARO',app.theme_button.cget('text'))
+                    self.assertIn('OSCURO',app.theme_button.cget('text'))
                     self.assertEqual(app.project.to_dict(), original)
                     self.assertEqual(len(app.mixer_panel._strip_widgets),2)
                     app.change_mode()

@@ -1,38 +1,25 @@
-DoMIDICOMP v0.20 · Corrección de arranque del mixer · Windows x64
+DoMIDICOMP v0.21 · Kit Windows x64
 
-Si tu instalación muestra KeyError 'head_text', recompila el programa con los
-archivos corregidos. El tema anterior carece de seis colores del mixer y usa
-una versión distinta del medidor. El código de la interfaz va dentro del EXE.
-No hace falta borrar proyectos, preferencias ni SoundFonts.
+Novedades
+- Iluminación al pasar el ratón, oscurecimiento mientras se pulsa.
+- Contorno pixelado de selección en modos, tema, instrumentos, Mute y Solo.
+- El botón de fuentes y su atajo desaparecen; los rótulos siguen integrados.
+- Selector CLARO / OSCURO con indicación del tema activo y tamaño fijo.
+- Conserva las correcciones de arranque del mixer de la versión anterior.
 
-Si ya compilas con GitHub Actions
-1. Descomprime la corrección. Desde la raíz de tu repositorio abre Add file,
-   luego Upload files. Arrastra las carpetas extraídas conservando sus rutas.
-   Debes ver app/visual_theme.py junto a app/app.py en el repositorio.
-   El parche funciona con tu flujo de Windows actual. Conserva .github.
-2. Guarda los cambios con Commit changes. En Actions, elige el flujo de
-   DoMIDICOMP para Windows y pulsa Run workflow en la rama que actualizaste.
-   Re-run jobs volvería a compilar el código de la ejecución anterior.
-3. En la nueva ejecución descarga el artefacto terminado en Windows-x64.
-   Descomprímelo y ejecuta DoMIDICOMP_v0.20_Setup_x64.exe en la misma
-   carpeta de instalación. El instalador conserva el nombre de la v0.20.
-   También puedes abrir la versión portable tras extraerla en otra carpeta.
-4. Abre el programa, alterna el tema y oculta y muestra el mixer con Ctrl+M.
-   Verás la cabecera de la pista Piano en los dos temas.
+Para actualizar un repositorio que ya compila con Actions
+1. Extrae el ZIP de actualización. Sube las carpetas y archivos extraídos
+   respetando sus rutas en la raíz del repositorio. Confirma los cambios.
+2. Conserva .github/workflows/windows-release.yml. El flujo anterior
+   puede compilar la v0.21; si quieres que Actions muestre los nombres
+   nuevos, reemplaza ese archivo por el YAML de la v0.21.
+3. En Actions, pulsa Run workflow en la rama actualizada.
+4. Descarga el artefacto Windows-x64 de la ejecución nueva. Instala
+   DoMIDICOMP_v0.21_Setup_x64.exe o usa DoMIDICOMP_v0.21_Portable_x64.zip.
+   Conserva tus proyectos, preferencias y SoundFonts externas.
 
-Para crear un repositorio nuevo con el kit completo, consulta docs/Instalacion.md.
-La compilación ahora crea la ventana y el mixer con los dos temas antes de
-empaquetar y también durante las pruebas de las ediciones portable e instalada.
-La prueba del ejecutable registra mixer_ok en los informes de diagnóstico.
-Las pruebas locales se hicieron en Linux. Queda ejecutar la build en Windows.
-
-Para probar la versión
-• Abre ejemplos/Instrumentos_v020.mid. El clarinete cambia a oboe en el
-  compás 5. El mixer separa los dos sonidos y conserva las 240 notas.
-• Pulsa el nombre del instrumento bajo INSTRUMENTOS para cambiar la pista
-  activa. Los 16 iconos de la barra siguen funcionando como accesos rápidos.
-• En una pista, pulsa SF2, elige el archivo y después el instrumento.
-  Pulsa Preset para cambiarlo o GM para recuperar el sonido MIDI original.
-• Los rótulos de las cuatro tipografías pixel art ya están integrados.
-
-Consulta docs/Manual.md y docs/Instalacion.md para ver los detalles.
+Para crear un repositorio nuevo, usa el kit completo con el workflow
+incluido. Consulta docs/Instalacion.md.
+Los rótulos están integrados. No necesitas instalar las fuentes.
+La build de Windows comprueba que el editor abre y funciona el mixer
+en ambos temas, y verifica la exportación WAV, MP3 y FLAC.

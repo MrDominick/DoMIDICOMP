@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from instruments import gm_search_name, normalized
-from visual_theme import DARK, LIGHT, ToolTip
+from visual_theme import DARK, LIGHT, ToolTip, PixelButton
 
 
 def fit_text(font, text, pixels):
@@ -74,11 +74,11 @@ class InstrumentPicker(tk.Toplevel):
         self.counter.pack(side='left')
         options = dict(bd=0, relief='flat', padx=14, pady=7, cursor='hand2',
                        font=('Segoe UI', -13, 'bold'), highlightthickness=1)
-        self.apply_btn = tk.Button(footer, text='Aplicar', command=self.apply,
+        self.apply_btn = PixelButton(footer, text='Aplicar', command=self.apply,
                                    fg='#ffffff', bg='#1458b3', activebackground='#104587',
                                    activeforeground='#ffffff', highlightbackground='#1458b3',
                                    disabledforeground='#96b7e9', **options)
-        self.cancel_btn = tk.Button(footer, text='Cancelar', command=self.destroy, fg=fg, bg=p['panel'],
+        self.cancel_btn = PixelButton(footer, text='Cancelar', command=self.destroy, fg=fg, bg=p['panel'],
                                     activebackground=p['selected'], activeforeground=fg,
                                     highlightbackground=p['border'], **options)
         for button, caption, ink, margin in ((self.apply_btn, 'Aplicar', '#ffffff', 0),

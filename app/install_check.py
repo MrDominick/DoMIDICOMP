@@ -38,6 +38,11 @@ def check_interface(composer_class=None):
             root.theme_name = theme
             root._apply_theme(persist=False)
             root.update_idletasks()
+            expected = 'OSCURO' if theme == 'dark' else 'CLARO'
+            if root.theme_button.cget('text') != expected:
+                raise RuntimeError(f'El selector no indica el tema activo ({theme}).')
+            if bool(root.moon_button._selection_glow) != (theme == 'dark'):
+                raise RuntimeError(f'El selector no resalta el tema activo ({theme}).')
             track = root.track()
             title = root.mixer_panel._strip_titles[track.id][1]
             if title.cget('fg') != strip_palette(track.color, theme)['head_text']:
@@ -46,7 +51,7 @@ def check_interface(composer_class=None):
             raise RuntimeError(f'Error al iniciar el mixer: {errors[0]}') from errors[0]
         captions = CaptionRenderer(root, {})
         label = tk.Label(root)
-        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.20'):
+        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.21'):
             captions.apply(label, text)
             if not label.cget('image'):
                 raise RuntimeError(f'Falta el rótulo integrado «{text}».')

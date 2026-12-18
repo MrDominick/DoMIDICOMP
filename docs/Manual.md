@@ -1,4 +1,4 @@
-# DoMIDICOMP v0.20
+# DoMIDICOMP v0.21
 
 ## Reconocer los instrumentos de un MIDI
 
@@ -38,6 +38,8 @@ El audio respeta volumen, panorama, reverb, eco, Mute y Solo. Incluye tres segun
 
 Los rótulos pixel art aparecen al abrir el programa, sin descargas. Qager se usa en las acciones, Qaroxe en los encabezados, Tiny Islanders en los modos de edición y Wayfarer's Toy Box en la versión. El programa contiene los rótulos completos renderizados para esta interfaz de uso personal. Conserva los textos editables y los datos de las pistas en fuentes del sistema.
 
-El botón **Aa** es opcional. Si prefieres usar tus fuentes originales locales, selecciona tus ZIP o TTF y reinicia. La importación verifica sus huellas SHA-256. Para restaurar los rótulos integrados, cierra la aplicación y retira tus copias de `ui_fonts/` en la carpeta de preferencias. Las fuentes que ya estén instaladas en el sistema también pueden estar disponibles para Tk.
+Los botones cambian de tonalidad al pasar el puntero o al mantenerlos pulsados. Los modos Mario Paint y Piano Roll, el tema y el instrumento seleccionados, así como Mute y Solo activos, muestran un contorno iluminado. El botón central entre el sol y la luna indica el tema que está activo (CLARO u OSCURO). Puedes pulsarlo para alternar el tema y su tamaño permanece fijo.
+
+Los rótulos están disponibles desde el arranque. Las fuentes locales que ya estaban configuradas se conservan. Se retiró el botón de importación de fuentes de la barra superior y su atajo.
 
 Mantén el ejecutable junto a `recursos/` y `runtime/`. En la edición instalada las preferencias se guardan en el perfil del usuario. La edición portable usa `config/` junto al ejecutable. El banco GM y los componentes de audio vienen incluidos en los paquetes de Windows generados.

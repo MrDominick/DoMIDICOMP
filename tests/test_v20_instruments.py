@@ -171,7 +171,7 @@ class PresetTests(unittest.TestCase):
     def test_bundled_captions_cover_each_family(self):
         data = load_captions()
         for name, family in [('Nuevo proyecto', 'Qager'), ('PISTAS', 'Qaroxe'),
-                             ('Piano Roll', 'Tiny Islanders'), ('v0.20', "Wayfarer's Toy Box")]:
+                             ('Piano Roll', 'Tiny Islanders'), ('v0.21', "Wayfarer's Toy Box")]:
             self.assertEqual(data[name]['family'], family)
             self.assertGreater(data[name]['width'], 15)
             self.assertTrue(any(int(row, 16) for row in data[name]['rows']))
@@ -301,4 +301,4 @@ class InstrumentGuiTests(unittest.TestCase):
                     self.assertTrue(w.cget('image'))
                     self.assertEqual(str(w.cget('compound')), 'none')
                     self.assertTrue(w.winfo_ismapped())
-                self.assertIn('CLARO' if theme == 'dark' else 'OSCURO', a.theme_button.cget('text'))
+                self.assertIn('OSCURO' if theme == 'dark' else 'CLARO', a.theme_button.cget('text'))

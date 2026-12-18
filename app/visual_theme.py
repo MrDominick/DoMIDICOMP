@@ -94,7 +94,7 @@ def apply_widget_tree(root: tk.Misc, theme: str):
             original = {}
             for opt in OPTIONS:
                 try:
-                    color = w.cget(opt)
+                    color = w.normal_color(opt) if isinstance(w, _ButtonFeedback) else w.cget(opt)
                     if isinstance(color, str) and color.startswith('#'):
                         original[opt] = color
                 except (tk.TclError, AttributeError):
@@ -105,7 +105,8 @@ def apply_widget_tree(root: tk.Misc, theme: str):
                       and opt in ('foreground', 'activeforeground', 'selectforeground')
                       else shade(value, theme))
             try:
-                if w.cget(opt) != target:
+                current = w.normal_color(opt) if isinstance(w, _ButtonFeedback) else w.cget(opt)
+                if current != target:
                     w.configure(**{opt: target})
             except (tk.TclError, AttributeError):
                 pass
@@ -119,6 +120,126 @@ def apply_widget_tree(root: tk.Misc, theme: str):
                                 buttonbackground=c['border'])
             except tk.TclError:
                 pass
+
+
+class _ButtonFeedback:
+    """Pixel-sharp pointer feedback; keep Tk's native bindings and commands.
+
+    Base colors stay independent of temporary mouse states so a theme change,
+    strip recolor or selection update cannot accidentally retain a hover shade.
+    All states have the same geometry; only colors are repainted.
+    """
+    _visual_options = ('background', 'activebackground', 'foreground',
+                       'activeforeground', 'highlightbackground',
+                       'highlightcolor', 'selectcolor')
+    _aliases = {'bg': 'background', 'fg': 'foreground'}
+
+    def __init__(self, master=None, **options):
+        super().__init__(master, **options)
+        self._idle_colors = {k: self.cget(k) for k in self._visual_options if k in self.keys()}
+        self._pointer_inside = False
+        self._pointer_down = False
+        self._selection_glow = None
+        self._feedback_colors = None
+        self._shade_cache = None
+        for seq, fn in (
+            ('<Enter>', self._enter_button), ('<Leave>', self._leave_button),
+            ('<Motion>', self._enter_button), ('<ButtonPress-1>', self._press_button),
+            ('<ButtonRelease-1>', self._release_button), ('<Unmap>', self._reset_button),
+        ):
+            self.bind(seq, fn, add='+')
+        self._paint_feedback()
+
+    def normal_color(self, option):
+        return self._idle_colors.get(option, self.cget(option))
+
+    def configure(self, cnf=None, **kw):
+        if isinstance(cnf, str) or (cnf is None and not kw):
+            return super().configure(cnf, **kw)
+        options = dict(cnf or {}, **kw)
+        result = super().configure(**options)
+        if hasattr(self, '_idle_colors'):
+            rel = {self._aliases.get(k, k) for k in options}
+            if rel.intersection(self._visual_options) or 'state' in rel:
+                for k in rel.intersection(self._idle_colors):
+                    self._idle_colors[k] = self.cget(k)
+                self._feedback_colors = None
+                if str(self.cget('state')) == 'disabled':
+                    self._pointer_inside = self._pointer_down = False
+                self._paint_feedback()
+        return result
+
+    config = configure
+
+    def set_selected(self, selected, glow='#72c9ff'):
+        self._selection_glow = glow if selected else None
+        self._paint_feedback()
+
+    def _enter_button(self, event):
+        if str(self.cget('state')) == 'disabled':
+            return
+        self._pointer_inside = True
+        if not (event.state & 0x100):
+            self._pointer_down = False
+        self._paint_feedback()
+
+    def _leave_button(self, event):
+        self._pointer_inside = False
+        self._paint_feedback()
+
+    def _press_button(self, event):
+        if str(self.cget('state')) != 'disabled':
+            self._pointer_inside = self._pointer_down = True
+            self._paint_feedback()
+
+    def _release_button(self, event):
+        self._pointer_down = False
+        self._pointer_inside = (0 <= event.x < self.winfo_width() and
+                                0 <= event.y < self.winfo_height())
+        self._paint_feedback()
+
+    def _reset_button(self, event):
+        self._pointer_inside = self._pointer_down = False
+        self._paint_feedback()
+
+    def _paint_feedback(self):
+        base = self._idle_colors['background']
+        if self._shade_cache is None or self._shade_cache[0] != base:
+            r, g, b = (v // 257 for v in self.winfo_rgb(base))
+            rgb = f'#{r:02x}{g:02x}{b:02x}'
+            # A cool highlight also makes the change visible on almost-white faces.
+            hover = mix_hex(rgb, '#ffffff', .14) if max(r, g, b) < 225 else mix_hex(rgb, '#a5d6ff', .27)
+            pressed = mix_hex(rgb, '#000000', .20)
+            self._shade_cache = (base, hover, pressed)
+        _, hover, pressed = self._shade_cache
+        disabled = str(self.cget('state')) == 'disabled'
+        face = (pressed if self._pointer_down else hover) if self._pointer_inside and not disabled else base
+        edge = self._selection_glow if not disabled else None
+        options = {
+            'background': face,
+            'activebackground': face if self._pointer_inside else hover,
+            'activeforeground': self._idle_colors['foreground'],
+            'highlightbackground': edge or self._idle_colors['highlightbackground'],
+            'highlightcolor': edge or self._idle_colors['highlightcolor'],
+        }
+        if isinstance(self, tk.Radiobutton) and not self.cget('indicatoron'):
+            options['selectcolor'] = face
+        if options != self._feedback_colors:
+            super().configure(**options)
+            self._feedback_colors = options
+
+
+class PixelButton(_ButtonFeedback, tk.Button):
+    pass
+
+
+class PixelRadio(_ButtonFeedback, tk.Radiobutton):
+    pass
+
+
+class PixelCheck(_ButtonFeedback, tk.Checkbutton):
+    pass
+
 
 
 def preferences_file() -> Path:
