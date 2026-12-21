@@ -1,0 +1,36 @@
+DoMIDICOMP v0.24 — Símbolos de notas y recomendación SoundFont
+
+BASE: v0.23. Se conserva la compatibilidad con los proyectos .mcp anteriores,
+el escalado DPI de la versión anterior y los controles de transporte.
+
+VALIDACIÓN
+- 168 pruebas unitarias/de interfaz superadas con Python/Tk 8.6 en Linux
+  y otras 168 con Tk 9. Tras el ajuste visual de dos glifos, se volvieron
+  a ejecutar las 11 pruebas nuevas en las dos configuraciones.
+- check_interface completado en ambas configuraciones: arranque, mixer,
+  temas, rótulos, contador de tiempo, dibujo de nota y recomendación.
+- Los 128 programas General MIDI del banco TimGM6mb.sf2 se preseleccionan
+  por su instrumento correcto. Los kits de banco 128 se conservan.
+- Probado un banco personalizado simulado con nombres de instrumento y
+  programas desplazados; el nombre correcto gana frente al número erróneo.
+  También se comprobaron familia similar, mismo preset de SF2 anterior,
+  apertura de la misma SF2, sin coincidencia, cancelación y deshacer.
+- Se prueban las 23 siluetas originales, escalas 9 y 18 px, transparencia
+  con vecino más próximo, color de notas en pistas inactivas, caché de
+  imágenes, selección y visualización Piano Roll. Se verifica la actualización
+  del símbolo del editor/mixer al cambiar de SoundFont.
+- Capturas de la interfaz real en ambos temas (1920x1000, escala entrante 125%)
+  y catálogo ampliado de los símbolos. Los sprites solo usan escalas enteras.
+- Las pruebas previas de importación, reproducción, SF2 y exportación
+  WAV/MP3/FLAC se conservan.
+- Validación de los ZIP por CRC y por comparación de todos los archivos
+  individuales. El ZIP de actualización se verifica sobre fuentes v0.17–v0.23.
+
+LÍMITES
+- Los símbolos corresponden a instrumento/familia, no son 128 dibujos
+  individuales. Las pistas que comparten dibujo mantienen su color.
+- La recomendación usa metadatos: no compara muestras de audio. Un banco
+  personalizado puede tener nombres ambiguos, no GM, o sin equivalencias.
+  El usuario confirma el preset en el selector.
+- La compilación Windows x64, instalador y pruebas físicas Windows quedan
+  pendientes de la ejecución de GitHub Actions y del usuario.

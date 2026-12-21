@@ -1,0 +1,32 @@
+DoMIDICOMP v0.23 — Transporte, tiempo y zoom
+
+BASE: v0.22, manteniendo el diseño DPI de 96 ppp en un proceso consciente
+del DPI. Los paquetes ZIP contienen código y herramientas de compilación;
+no son ejecutables Windows ya compilados.
+
+VALIDACIÓN
+- 157 pruebas unitarias/de interfaz superadas con Python/Tk 8.6 en Linux.
+- 157 pruebas superadas con Tk 9 en Linux.
+- check_interface completado en ambas configuraciones. Verifica inicio,
+  mixer, temas, captions, tiempo total y campo editable con retorno a cero.
+- Pruebas nuevas: análisis de formatos de tiempo, duración con ecos,
+  notas sostenidas y futuras al buscar, pausa (vista X/Y idéntica),
+  reanudación, búsqueda mientras suena, fin natural, tempo y contraste.
+- Audio del transporte comprobado mediante salida MIDI de prueba (eventos
+  enviados), no mediante el dispositivo WinMM real.
+- Pruebas previas de importación MIDI, enrutamiento, SoundFont y exportación
+  de WAV/MP3/FLAC conservadas.
+- Prueba de diseño simulando escalas entrantes 100%, 125% y 150%.
+  Vista 1920x1000 al 125%: lienzo de notas 322px de alto, mixer 330px,
+  transporte 78px, todo en una fila. Vista 1350x774 al 125%: transporte
+  compacto en una fila con sprites enteros a 1x.
+- Prueba de ZIP: cada archivo comparado byte a byte; actualización
+  acumulativa aplicada a fuentes de v0.17 a v0.22.
+
+LÍMITES
+- Un sintetizador MIDI vuelve a activar las notas mantenidas al reanudar,
+  sin poder restaurar la envolvente exacta que tenían al pausar.
+- El tiempo se calcula con el BPM único del proyecto, igual que v0.22.
+  La duración musical cuenta ecos MIDI y excluye cola de reverberación.
+- Las pruebas físicas de Windows 10/11, WinMM y compilación del EXE/Setup
+  quedan pendientes de la ejecución de GitHub Actions y del usuario.

@@ -74,6 +74,10 @@ class PixelAssetTests(unittest.TestCase):
             t=Track(id=2,name='Bajo',color=PALETTE[1],notes=[Note(20,0,240,64)])
             a.project.tracks.append(t);a._sync_from_project()
             items=a.canvas.find_withtag('note:20')
-            fills=[a.canvas.itemcget(i,'fill') for i in items]
-            self.assertIn(mix_hex(t.color,DARK['panel'],.30),fills)
+            symbol=next(i for i in items if a.canvas.type(i)=='image')
+            name=a.canvas.itemcget(symbol,'image')
+            sprite=next(image for image in a._note_sprites.values() if str(image)==name)
+            rgb=tuple(int(x/257) for x in a.winfo_rgb(mix_hex(t.color,DARK['panel'],.30)))
+            self.assertIn(rgb,[sprite.get(x,y) for x in range(sprite.width())
+                               for y in range(sprite.height()) if not sprite.transparency_get(x,y)])
         finally:a.destroy()

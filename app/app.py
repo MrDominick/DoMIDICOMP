@@ -1,4 +1,4 @@
-"""DoMIDICOMP v0.22 - custom toolbar, instrument and pixel-art icons.
+"""DoMIDICOMP v0.24 - custom toolbar, instrument and pixel-art icons.
 
 Run with: python app.py
 Requires Python 3.10+ with Tkinter; no pip packages needed.
@@ -22,10 +22,12 @@ from midi_core import (Note, Track, Project, PPQ, PALETTE, PRESETS,
                        import_midi, export_midi, load_project, save_project, next_track_name, program_messages)
 from sf2_audio import SoundFontSynth, SoundFontError
 from audio_export import export_audio, audible_tracks, needs_default_font, find_default_gm_font, find_ffmpeg, ExportCancelled
-from sf2_reader import SFPreset, read_presets, suggested_preset
+from sf2_reader import SFPreset, read_presets, suggest_preset
+from note_symbols import symbol_for_track, sprite_scale, make_sprite, sprite_edge
 from instruments import GM_NAMES, instrument_name, instrument_detail
 from instrument_picker import fit_text, pick_instrument
-from playback import schedule, audible_volume
+from playback import schedule, audible_volume, duration_ticks
+from transport_time import format_time, parse_time
 from routing import is_audible, plan_windows_channels, system_channel_controls
 from mixer_ui import MixerPanel
 from visual_theme import (LIGHT, DARK, DARK_MAP, apply_widget_tree, load_theme, save_theme, shade, ToolTip, mix_hex, PixelButton, PixelRadio, PixelCheck)
@@ -117,7 +119,7 @@ class Composer(tk.Tk):
         self.ui_scaling = configure_tk_pixel_scaling(self, self.dpi_mode)
         self.typography = PixelTypography(self)
         self._caption = self.typography.captions.apply
-        self.title("DoMIDICOMP · v0.22")
+        self.title("DoMIDICOMP · v0.24")
         self.theme_name = load_theme()
         self.configure(bg=BG)
         self.window_fit = calculate_window_fit(
@@ -157,6 +159,12 @@ class Composer(tk.Tk):
         self.play_index = 0
         self.play_start = 0.0
         self.playhead_tick = 0
+        self.play_origin_tick = 0
+        self.composition_ticks = 0
+        self.time_var = tk.StringVar(value="00:00.00")
+        self.duration_var = tk.StringVar(value="/ 00:00.00")
+        self._time_editing = False
+        self._time_original = None
         self.play_channels = {}
         self.channel_conflicts = set()
         self.active_notes = {}
@@ -187,6 +195,7 @@ class Composer(tk.Tk):
         self.redo_stack = []
         self._building = False
         self._pixel_refs = {}
+        self._note_sprites = {}
         self._ui_icon_refs = {}
         self._action_icon_refs = {}
         self._instrument_icon_refs = {}
@@ -249,6 +258,11 @@ class Composer(tk.Tk):
         """Recolor application in place, preserving notes, playhead and mixer state."""
         self._make_styles()
         apply_widget_tree(self, self.theme_name)
+        palette = DARK if self.theme_name == 'dark' else LIGHT
+        self.time_entry.configure(bg=palette['panel'], fg=palette['text'],
+                                  insertbackground=palette['text'],
+                                  selectbackground=palette['accent'],
+                                  selectforeground='#000000' if self.theme_name == 'dark' else '#ffffff')
         self._style_track_action_buttons()
         self._style_pixel_controls()
         if self.mixer_panel is not None:
@@ -334,7 +348,7 @@ class Composer(tk.Tk):
             self.brand_version_label.configure(bg='#000000', fg='#b8cce3')
         if hasattr(self, 'mode_buttons'):
             self._style_mode_buttons()
-            self._caption(self.brand_version_label, 'v0.22', color='#b8cce3')
+            self._caption(self.brand_version_label, 'v0.24', color='#b8cce3')
             self._caption(self.instrument_title, 'INSTRUMENTOS', color=self.theme_paint(TEXT))
             self._caption(self.note_title, 'NOTA', color=self.theme_paint(TEXT))
             self._caption(self.play_btn, 'Pausar' if self.playing else 'Reproducir', self._pixel('play'))
@@ -403,7 +417,7 @@ class Composer(tk.Tk):
         brand = tk.Frame(header, bg='#000000')
         self.brand_frame = brand
         brand.pack(side='right', padx=6)
-        self.brand_version_label = tk.Label(brand, text='v0.22', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
+        self.brand_version_label = tk.Label(brand, text='v0.24', bg='#000000', fg='#b8cce3', font=self._pixel_font('version'))
         self.brand_version_label.place(relx=1, x=-1, y=0, anchor='ne')
         self.brand_title_label = tk.Label(brand, image=self._pixel('logo_small'), bg='#000000', bd=0)
         self.brand_title_label.pack(side='top',pady=(16,0))
@@ -446,11 +460,21 @@ class Composer(tk.Tk):
         transport_left = tk.Frame(transport, bg=TRANSPORT_BG)
         self.transport_left = transport_left
         transport_left.pack(side='left', fill='y')
-        self.play_btn = self._button(transport_left, 'Reproducir', self.toggle_play,
+        play_box = tk.Frame(transport_left, bg=TRANSPORT_BG)
+        play_box.pack(side='left', padx=(5, 4), pady=4)
+        self.play_btn = self._button(play_box, 'Reproducir', self.toggle_play,
                                      primary=True, pad=9)
         self.play_btn.configure(font=self._pixel_font('action', compact))
         self.play_btn.configure(image=self._pixel('play'), compound='left', padx=3, pady=1, highlightthickness=1)
-        self.play_btn.pack(side='left', padx=(5, 4), pady=4)
+        # Keep the transport stable when the caption changes to Pausar.
+        self._caption(self.play_btn, 'Reproducir', self._pixel('play'))
+        play_width = self.play_btn.winfo_reqwidth()
+        self._caption(self.play_btn, 'Pausar', self._pixel('play'))
+        pause_width = self.play_btn.winfo_reqwidth()
+        self._caption(self.play_btn, 'Reproducir', self._pixel('play'))
+        play_box.configure(width=max(play_width, pause_width),
+                           height=self.play_btn.winfo_reqheight())
+        self.play_btn.place(relwidth=1, relheight=1)
         self._fixed_buttons.append((self.play_btn, '#124e9e'))
         stop_btn = self._button(transport_left, 'Detener', self.stop_play,
                                 bg='#f1e5e8', fg='#b43b4b', pad=8)
@@ -459,6 +483,26 @@ class Composer(tk.Tk):
         stop_btn.pack(side='left', padx=(0, 5), pady=4)
         self._fixed_buttons.append((stop_btn, '#70303d'))
         self._transport_buttons.extend((self.play_btn, stop_btn))
+
+        # Stack current and total to conserve toolbar width at 125% DPI.
+        clock = tk.Frame(transport_left, bg=TRANSPORT_BG)
+        clock.pack(side='left', padx=(3, 5), pady=2)
+        tk.Label(clock, text='TIEMPO', bg=TRANSPORT_BG, fg=MUTED,
+                 font=('Segoe UI', 8, 'bold')).pack()
+        self.time_entry = tk.Entry(clock, textvariable=self.time_var, width=11,
+                                   justify='center', font=('Consolas', -13, 'bold'),
+                                   bg='#ffffff', fg=TEXT, insertbackground=TEXT,
+                                   bd=1, relief='solid')
+        self.time_entry.pack(fill='x')
+        self.time_total = tk.Label(clock, textvariable=self.duration_var, width=11,
+                                   bg=TRANSPORT_BG, fg=TEXT, font=('Consolas', -12))
+        self.time_total.pack(fill='x')
+        self.time_entry.bind('<FocusIn>', self._begin_time_edit)
+        self.time_entry.bind('<FocusOut>', self._finish_time_edit)
+        self.time_entry.bind('<Return>', self._finish_time_edit)
+        self.time_entry.bind('<Escape>', self._cancel_time_edit)
+        ToolTip(self.time_entry, 'Posición: escribe MM:SS.cc o segundos y pulsa Intro')
+        ToolTip(self.time_total, 'Duración de la composición (incluye el eco MIDI)')
 
         tk.Label(transport_left, text='BPM', bg=TRANSPORT_BG, fg=TEXT,
                  font=('Segoe UI', 10)).pack(side='left', padx=(4, 5))
@@ -487,13 +531,18 @@ class Composer(tk.Tk):
         grid.bind('<<ComboboxSelected>>', lambda e: self.redraw())
         ToolTip(grid, 'División de la cuadrícula')
 
+        zoom_box = tk.Frame(transport_left, bg=TRANSPORT_BG)
+        zoom_box.pack(side='left', padx=(2, 4))
+        tk.Label(zoom_box, text='Zoom', bg=TRANSPORT_BG, fg=TEXT,
+                 font=('Segoe UI', 9, 'bold')).pack()
         self.zoom_scale = tk.Scale(
-            transport_left, from_=36, to=95, orient='horizontal', length=52 if compact else 70,
+            zoom_box, from_=36, to=95, orient='horizontal', length=102 if compact else 142,
             showvalue=False, variable=self.zoom_var, command=lambda _x: self.redraw(),
             bd=0, highlightthickness=0, bg=TRANSPORT_BG, troughcolor='#b8c9df')
-        self.zoom_scale.pack(side='left', padx=(1, 2))
+        self.zoom_scale.pack()
         self.zoom_icon = tk.Label(transport_left, image=self._pixel('zoom'), bg=TRANSPORT_BG, bd=0)
         self.zoom_icon.pack(side='left', padx=(0, 3))
+        ToolTip(self.zoom_scale, 'Zoom horizontal del editor')
         ToolTip(self.zoom_icon, 'Zoom horizontal del editor')
 
         transport_right = tk.Frame(transport, bg=TRANSPORT_BG)
@@ -853,6 +902,28 @@ class Composer(tk.Tk):
             self._sync_theme_buttons()
             if hasattr(self, 'mixer_button'):
                 self._caption(self.mixer_button, self.mixer_button.cget('text'), self._pixel('mixer', scale))
+        # Keep a single transport row on narrower desktops: reduce padding
+        # and use the original 1x mode sprites instead of fractional scaling.
+        small = width < 1450
+        if getattr(self, '_transport_dense', None) != small:
+            self._transport_dense = small
+            if not hasattr(self, '_transport_pads'):
+                self._transport_pads = {w: w.pack_info()['padx']
+                                        for w in self.transport_left.pack_slaves()
+                                        if w is not self.zoom_icon}
+            for w, pad in self._transport_pads.items():
+                w.pack_configure(padx=2 if small else pad)
+            self.zoom_scale.configure(length=102 if small else 142)
+            if small:
+                self.zoom_icon.pack_forget()
+            else:
+                self.zoom_icon.pack(side='left', padx=(0, 3))
+            for button, name in zip(self.mode_buttons, ('mario', 'roll')):
+                icon = self._pixel(name, 1 if small else 2)
+                self._ui_icon_refs[button.cget('value')] = icon
+                self._caption(button, button.cget('text'), icon)
+            if getattr(self, '_transport_layout_job', None) is None:
+                self._transport_layout_job = self.after_idle(self._finish_transport_layout)
         wrapped = width < self.transport_left.winfo_reqwidth()+self.transport_right.winfo_reqwidth()+14
         if wrapped == self._transport_wrapped:
             return
@@ -860,6 +931,10 @@ class Composer(tk.Tk):
         self.transport_left.pack_forget(); self.transport_right.pack_forget()
         self.transport_left.pack(side='top' if wrapped else 'left', anchor='w')
         self.transport_right.pack(side='top' if wrapped else 'right', anchor='e', padx=4)
+
+    def _finish_transport_layout(self):
+        self._transport_layout_job = None
+        self._responsive_transport()
 
     def _responsive_track_toolbar(self, event=None):
         if not hasattr(self,'smart_tools'):
@@ -895,9 +970,9 @@ class Composer(tk.Tk):
         self.bind_all("<Control-o>", lambda e: self.open_any())
         self.bind_all("<Control-s>", lambda e: self.save_any())
         self.bind_all("<Control-Shift-S>", lambda e: self.export_file())
-        self.bind_all("<Control-z>", lambda e: self.undo())
-        self.bind_all("<Control-y>", lambda e: self.redo())
-        self.bind_all("<Delete>", lambda e: self.delete_selected())
+        self.bind_all("<Control-z>", lambda e: self.undo() if e.widget is not self.time_entry else None)
+        self.bind_all("<Control-y>", lambda e: self.redo() if e.widget is not self.time_entry else None)
+        self.bind_all("<Delete>", lambda e: self.delete_selected() if not isinstance(e.widget, (tk.Entry, tk.Spinbox, ttk.Combobox)) else None)
         self.bind_all("<Escape>", lambda e: self.stop_play())
         self.bind_all("<Control-d>", lambda e: self.duplicate_selected())
         self.bind_all("<Control-m>", lambda e: self.toggle_mixer())
@@ -1054,11 +1129,72 @@ class Composer(tk.Tk):
         self.canvas.xview(*args)
         self.ruler.xview(*args)
 
+    def _refresh_clock(self):
+        if not self._time_editing:
+            current = format_time(self.playhead_tick, self.project.bpm)
+            if self.time_var.get() != current:
+                self.time_var.set(current)
+        total = '/ ' + format_time(self.composition_ticks, self.project.bpm)
+        if self.duration_var.get() != total:
+            self.duration_var.set(total)
+
+    def _begin_time_edit(self, event=None):
+        self._time_editing = True
+        self._time_original = self.time_var.get()
+        self.time_entry.selection_range(0, 'end')
+
+    def _finish_time_edit(self, event=None):
+        if self._time_editing:
+            self._time_editing = False
+            value = self.time_var.get()
+            if value != self._time_original:
+                try:
+                    tick = parse_time(value, self.project.bpm)
+                    # Allow the unused portion of the editor for composition,
+                    # but never seek outside its actual scrollable timeline.
+                    limit = max(self.composition_ticks, self.bars * self.bar_ticks)
+                    if tick > limit:
+                        raise ValueError('La posición está fuera de la cuadrícula.')
+                    self._seek_to_tick(tick)
+                except ValueError as exc:
+                    self.status_var.set('Tiempo no válido · ' + str(exc))
+            self._refresh_clock()
+        if event is not None and event.keysym == 'Return':
+            self.canvas.focus_set()
+        return 'break'
+
+    def _cancel_time_edit(self, event=None):
+        self._time_editing = False
+        self._refresh_clock()
+        self.canvas.focus_set()
+        return 'break'
+
+    def _position_playhead(self, tick, reveal=False):
+        self.playhead_tick = max(0, int(tick))
+        if hasattr(self, 'playhead'):
+            x = self._tick_x(self.playhead_tick)
+            self.canvas.coords(self.playhead, x, self.head_h, x, self.height_all)
+            if reveal:
+                left = self.canvas.canvasx(0)
+                right = self.canvas.canvasx(self.canvas.winfo_width())
+                width = self._tick_x(self.bars * self.bar_ticks)
+                if width and (x < left or x > right-30):
+                    self._scroll_x('moveto', max(0, min(1, (x-40)/width)))
+        self._refresh_clock()
+
+    def _seek_to_tick(self, tick):
+        resume = self.playing
+        self._halt_transport()
+        self._position_playhead(tick, reveal=True)
+        if resume and tick < self.composition_ticks:
+            self.start_play()
+        else:
+            self.status_var.set('Posición · ' + format_time(tick, self.project.bpm))
+
     def ruler_click(self, event):
-        x = self.ruler.canvasx(event.x)
-        self.playhead_tick = self._x_tick(x)
-        self.canvas.coords(self.playhead, self._tick_x(self.playhead_tick), 0,
-                           self._tick_x(self.playhead_tick), self.height_all)
+        if self._time_editing:
+            self._cancel_time_edit()
+        self._seek_to_tick(self._x_tick(self.ruler.canvasx(event.x)))
 
     def _scrollbar_sync(self, first, last):
         self.ybar.set(first, last)
@@ -1090,7 +1226,9 @@ class Composer(tk.Tk):
             return
         x0, y0 = self.canvas.xview(), self.canvas.yview()
         c = self.canvas
-        max_tick = max((n.start+n.length for t in self.project.tracks for n in t.notes), default=0)
+        self.composition_ticks = duration_ticks(self.project)
+        self._refresh_clock()
+        max_tick = max(self.composition_ticks, self.playhead_tick)
         bars_needed = math.ceil(max_tick / max(1, self.bar_ticks)) + 4
         self.bars = max(64, bars_needed)
         width = self._tick_x(self.bars * self.bar_ticks)
@@ -1169,13 +1307,17 @@ class Composer(tk.Tk):
                     self.ruler.create_line(x, 25, x, 31, fill=self.theme_paint(GRID_BEAT))
         # The note layers change frequently, so redraw them without rebuilding
         # the long, static grid or pitch labels.
+        previous_sprites = self._note_sprites
+        self._note_sprites = {}
         for t in self.project.tracks:
             if t.id != self.active_track_id:
+                symbol = symbol_for_track(t)
                 for n in t.notes:
-                    self._draw_note(t, n, muted=True)
+                    self._draw_note(t, n, muted=True, symbol=symbol, prior=previous_sprites)
         active = self.track()
+        symbol = symbol_for_track(active)
         for n in active.notes:
-            self._draw_note(active, n, muted=False)
+            self._draw_note(active, n, muted=False, symbol=symbol, prior=previous_sprites)
         self.playhead = c.create_line(self._tick_x(self.playhead_tick), self.head_h,
                                       self._tick_x(self.playhead_tick), height,
                                       fill=self.theme_paint(RED), width=2, tags=("head",))
@@ -1186,7 +1328,7 @@ class Composer(tk.Tk):
         self.pitch_canvas.yview_moveto(y0[0])
         self._refresh_preset_highlight()
 
-    def _draw_note(self, t, n, muted):
+    def _draw_note(self, t, n, muted, symbol=None, prior=None):
         c = self.canvas
         cy = self._pitch_y(n.pitch)
         x = self._tick_x(n.start)
@@ -1199,15 +1341,31 @@ class Composer(tk.Tk):
         tag = f"note:{n.id}"
         common = ("note", tag)
         if self.mode.get() == "simple":
-            # Mario-Paint-inspired noteheads: graphical note symbols, no characters or mascots.
-            width = min(18, max(12, self.pps*self.grid_ticks/PPQ*0.67))
-            if n.length > self.grid_ticks:
-                c.create_line(x+6, cy+5, max(x+8, end-4), cy+5,
-                              fill=fill, width=3, dash=(5, 3), tags=common)
-            c.create_oval(x+2, cy-6, x+width, cy+6, fill=fill,
-                          outline=(note_outline or (self.theme_paint("#1c324e") if chosen else self.theme_paint(WHITE))),
-                          width=2 if chosen or out_of_scale else 1, tags=common)
-            c.create_line(x+width-1, cy, x+width-1, cy-14, fill=fill, width=2, tags=common)
+            # Instrument-shaped original pixels. One canvas image per
+            # notehead, shared by every matching note. Both color and shape
+            # identify the track; duration remains the dotted horizontal tail.
+            symbol = symbol or symbol_for_track(t)
+            scale = sprite_scale(self.pps*self.grid_ticks/PPQ, self.row_h)
+            size = 9*scale
+            left = round(x) + (2 if self.pps*self.grid_ticks/PPQ >= size + 2 else 0)
+            top = int(cy - size/2)
+            edge = sprite_edge(fill, self.theme_name)
+            key = (symbol, fill, edge, scale)
+            image = self._note_sprites.get(key)
+            if image is None:
+                image = (prior or {}).get(key)
+                if image is None:
+                    image = make_sprite(self, symbol, fill, edge, scale)
+                self._note_sprites[key] = image
+            if n.length > self.grid_ticks and end > left+size:
+                c.create_line(left+size//2, cy+5, end-2, cy+5,
+                              fill=fill, width=3, dash=(5,3), tags=common)
+            if chosen or out_of_scale:
+                outline = note_outline or self.theme_paint('#1c324e')
+                c.create_rectangle(left-1, top-1, left+size, top+size,
+                                   outline=outline, width=1, tags=common)
+            c.create_image(left, top, image=image, anchor='nw',
+                           tags=common+('note_symbol', 'symbol:'+symbol))
         else:
             width = max(5, end-x-2)
             c.create_rectangle(x+1, cy-9, x+width, cy+9, fill=fill,
@@ -1234,8 +1392,10 @@ class Composer(tk.Tk):
         return self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
 
     def mouse_down(self, event):
+        if self._time_editing:
+            self._cancel_time_edit()
         if self.playing:
-            self.stop_play()
+            self.pause_play()
         x, y = self._event_xy(event)
         pitch = self._y_pitch(y)
         t, n = self._find_note(x, y)
@@ -1250,6 +1410,7 @@ class Composer(tk.Tk):
                                 "origin_x": x, "origin_y": y, "start": n.start,
                                 "pitch": n.pitch, "length": n.length, "pushed": False}
             self.velocity_var.set(n.velocity)
+            self._position_playhead(n.start)
             self.redraw()
             return
         self.push_undo()
@@ -1270,6 +1431,7 @@ class Composer(tk.Tk):
         self.editor_drag = {"note": n, "track": t, "mode": "resize" if self.mode.get() == "roll" else "new",
                             "origin_x": x, "origin_y": y, "start": n.start,
                             "pitch": pitch, "length": n.length, "pushed": True}
+        self._position_playhead(n.start)
         self._mark_dirty()
         self.preview(t, n.pitch, n.velocity)
         self.redraw()
@@ -1294,6 +1456,7 @@ class Composer(tk.Tk):
             dy = int(round((drag["origin_y"]-y)/self.row_h))
             proposed_pitch = max(self.min_pitch, min(self.max_pitch, drag["pitch"]+dy))
             n.pitch = self._snap_track_pitch(drag.get("track", self.track()), proposed_pitch)
+        self._position_playhead(n.start + n.length if drag["mode"] == "resize" else n.start)
         self._mark_dirty()
         self.request_redraw()
 
@@ -1305,6 +1468,8 @@ class Composer(tk.Tk):
             self.redraw()
 
     def mouse_delete(self, event):
+        if self.playing:
+            self.pause_play()
         x, y = self._event_xy(event)
         t, n = self._find_note(x, y)
         if n is not None:
@@ -1321,6 +1486,7 @@ class Composer(tk.Tk):
         for t in self.project.tracks:
             for n in t.notes:
                 if n.id == self.selected_note_id:
+                    self.pause_play()
                     self.push_undo()
                     t.notes.remove(n)
                     self.selected_note_id = None
@@ -1332,6 +1498,7 @@ class Composer(tk.Tk):
         for t in self.project.tracks:
             for n in t.notes:
                 if n.id == self.selected_note_id:
+                    self.pause_play()
                     self.push_undo()
                     clone = copy.copy(n)
                     clone.id = self._new_note_id()
@@ -1643,15 +1810,16 @@ class Composer(tk.Tk):
         try:
             path = str(Path(path).resolve())
             presets = read_presets(path)
-            suggested = suggested_preset(t, presets)
+            recommendation = suggest_preset(t, presets, path)
         except (OSError, ValueError) as exc:
             messagebox.showerror("SoundFont", str(exc), parent=self)
             return
-        preset = pick_instrument(self, t, Path(path).name, presets, suggested)
+        preset = pick_instrument(self, t, Path(path).name, presets, recommendation.preset,
+                                 recommendation=recommendation.reason)
         if preset is None or (path, preset.bank, preset.program, preset.name) == (
                 t.soundfont_path, t.sf2_bank, t.sf2_preset, t.sf2_name):
             return
-        self.stop_play()
+        self.pause_play()
         self.push_undo()
         t.soundfont_path = path
         t.sf2_bank, t.sf2_preset, t.sf2_name = preset.bank, preset.program, preset.name
@@ -1661,7 +1829,7 @@ class Composer(tk.Tk):
         t = self.get_track(track_id) if track_id is not None else self.track()
         if not t.soundfont_path:
             return
-        self.stop_play()
+        self.pause_play()
         self.push_undo()
         t.soundfont_path = t.sf2_name = ""
         t.sf2_bank = t.sf2_preset = 0
@@ -1689,7 +1857,7 @@ class Composer(tk.Tk):
             if channel is None:
                 messagebox.showwarning('Instrumento', 'No queda un canal melódico disponible.', parent=self)
                 return
-        self.stop_play()
+        self.pause_play()
         self.push_undo()
         t.program, t.channel = program, channel
         t.midi_bank = t.drum_kit = 0
@@ -1699,6 +1867,7 @@ class Composer(tk.Tk):
     def _instrument_changed(self, track):
         self._mark_dirty()
         self._update_tracks()
+        self.redraw()
         self.status_var.set(f"{track.name} · {instrument_detail(track)}")
 
     def refresh_mixer(self):
@@ -1783,6 +1952,7 @@ class Composer(tk.Tk):
             return
         if not messagebox.askyesno("Eliminar pista", f"¿Eliminar «{self.track().name}» y todas sus notas?"):
             return
+        self.pause_play()
         self.push_undo()
         self.project.tracks = [t for t in self.project.tracks if t.id != self.active_track_id]
         self.active_track_id = self.project.tracks[0].id
@@ -1800,9 +1970,15 @@ class Composer(tk.Tk):
             self.tempo_var.set(str(self.project.bpm))
             return
         if value != self.project.bpm:
+            resume = self.playing
+            if resume:
+                self.pause_play()
             self.push_undo()
             self.project.bpm = value
             self._mark_dirty()
+            self._refresh_clock()
+            if resume and self.playhead_tick < self.composition_ticks:
+                self.start_play()
 
     def update_meter(self, event=None):
         try:
@@ -1817,11 +1993,13 @@ class Composer(tk.Tk):
 
     def _mark_dirty(self):
         self.dirty = True
+        self.composition_ticks = duration_ticks(self.project)
+        self._refresh_clock()
         self._update_title()
 
     def _update_title(self):
         name = os.path.basename(self.project_path) if self.project_path else "Sin título"
-        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.22")
+        self.title(f"{'● ' if self.dirty else ''}{name} — DoMIDICOMP v0.24")
 
     def push_undo(self):
         self.undo_stack.append((copy.deepcopy(self.project), self.active_track_id))
@@ -2099,7 +2277,7 @@ class Composer(tk.Tk):
                 if audible_volume(t, self.project.tracks) == 0:
                     return
                 self.sf_audio.note_on(t.id, pitch, velocity)
-                self.after(155, lambda track_id=t.id, p=pitch: self.sf_audio.note_off(track_id, p))
+                self.after(155, lambda track_id=t.id, p=pitch: None if self.playing else self.sf_audio.note_off(track_id, p))
             except (SoundFontError, OSError) as exc:
                 self.status_var.set(f"Sin sonido SF2: {exc}")
             return
@@ -2111,17 +2289,30 @@ class Composer(tk.Tk):
         for message in program_messages(t, ch, reset_bank=True):
             self.audio.send(*message)
         self.audio.send(0x90 | ch, pitch, velocity)
-        self.after(155, lambda ch=ch, p=pitch: self.audio.send(0x80 | ch, p))
+        self.after(155, lambda ch=ch, p=pitch: None if self.playing else self.audio.send(0x80 | ch, p))
 
     def toggle_play(self):
+        if self._time_editing:
+            self._finish_time_edit()
+            self.canvas.focus_set()
         if self.playing:
-            self.stop_play()
+            self.pause_play()
         else:
             self.start_play()
 
     def start_play(self):
+        if self.playing:
+            return
         self.update_tempo()
-        self.stop_play()
+        self._halt_transport()
+        self.composition_ticks = duration_ticks(self.project)
+        if not self.composition_ticks:
+            self.status_var.set("Añade alguna nota para escuchar la composición.")
+            return
+        if self.playhead_tick > self.composition_ticks:
+            self.status_var.set("La posición está fuera de la composición · Detener para volver al inicio.")
+            return
+        origin = 0 if self.playhead_tick == self.composition_ticks else self.playhead_tick
         sf_tracks = [t for t in self.project.tracks if t.soundfont_path]
         system_tracks = [t for t in self.project.tracks if not t.soundfont_path]
         if sf_tracks:
@@ -2139,7 +2330,7 @@ class Composer(tk.Tk):
         self.active_notes = {}
         self._apply_all_mix()
         self.play_track_map = {t.id: t for t in self.project.tracks}
-        events, total_end = schedule(self.project)
+        events, total_end = schedule(self.project, origin)
         if not total_end:
             self.status_var.set("Añade alguna nota para escuchar la composición.")
             return
@@ -2155,7 +2346,9 @@ class Composer(tk.Tk):
         # Let SF2 release and reverb tails decay instead of abruptly stopping.
         release_seconds = 1.3 if any(t.reverb > 0 for t in self.project.tracks) else 0.3
         self.play_total = total_end + int(release_seconds * self.play_bpm * PPQ / 60)
-        self.playhead_tick = 0
+        self.play_origin_tick = origin
+        self.play_end_tick = total_end
+        self._position_playhead(origin, reveal=True)
         self._caption(self.play_btn, 'Pausar', self._pixel('play'))
         if system_tracks and self.audio.handle is None:
             self.status_var.set("Reproduciendo SF2; pistas sin SF2 no sonarán: falta salida MIDI Windows")
@@ -2164,7 +2357,7 @@ class Composer(tk.Tk):
         elif self.channel_conflicts:
             self.status_var.set("Reproduciendo · Canales GM compartidos: Solo filtra notas, pero el mezclado no es independiente.")
         else:
-            self.status_var.set("Reproduciendo · Mixer por pista · Espacio para detener")
+            self.status_var.set("Reproduciendo · Mixer por pista · Espacio para pausar")
         self._transport_thread = threading.Thread(
             target=self._transport_worker, name='MIDI-Composer-Transport', daemon=True)
         self._transport_thread.start()
@@ -2219,7 +2412,7 @@ class Composer(tk.Tk):
         try:
             seconds_per_tick = 60.0 / (self.play_bpm * PPQ)
             for index, event in enumerate(self.play_events):
-                target = self.play_start + event[0] * seconds_per_tick
+                target = self.play_start + (event[0] - self.play_origin_tick) * seconds_per_tick
                 remaining = target - time.perf_counter()
                 if remaining > 0 and self._transport_stop.wait(remaining):
                     return
@@ -2239,10 +2432,10 @@ class Composer(tk.Tk):
         if not self.playing:
             return
         elapsed = time.perf_counter()-self.play_start
-        now_tick = int(elapsed * self.play_bpm * PPQ / 60)
+        now_tick = self.play_origin_tick + int(elapsed * self.play_bpm * PPQ / 60)
         if self._transport_error:
             error = self._transport_error
-            self.stop_play()
+            self.pause_play()
             self.status_var.set('Error de salida MIDI: ' + error)
             return
         if self.mixer_visible and self.mixer_panel is not None:
@@ -2253,20 +2446,36 @@ class Composer(tk.Tk):
                 finally:
                     self._audio_lock.release()
                 self.mixer_panel.update_activity(peaks, active, time.perf_counter())
-        self.playhead_tick = min(now_tick, self.play_total)
-        self.canvas.coords(self.playhead, self._tick_x(self.playhead_tick), self.head_h,
-                           self._tick_x(self.playhead_tick), self.height_all)
-        visible_start, visible_end = self.canvas.xview()
-        location = self._tick_x(self.playhead_tick)
-        total_width = self._tick_x(self.bars*self.bar_ticks)
-        if total_width and (location > visible_end*total_width-30 or location < visible_start*total_width):
-            self._scroll_x("moveto", max(0, min(1, (location-40)/total_width)))
+        self._position_playhead(min(now_tick, self.play_end_tick), reveal=True)
         if self._transport_finished and now_tick >= self.play_total:
-            self.stop_play()
+            self._halt_transport()
+            self._position_playhead(self.play_end_tick)
+            self.status_var.set("Reproducción finalizada")
         else:
             self._play_step_job = self.after(33, self._play_step)
 
+    def pause_play(self):
+        """Silence the output without moving the editor or resetting its time."""
+        if not self.playing:
+            return
+        elapsed = max(0.0, time.perf_counter() - self.play_start)
+        tick = min(self.play_end_tick,
+                   self.play_origin_tick + int(elapsed * self.play_bpm * PPQ / 60))
+        self._halt_transport()
+        self._position_playhead(tick)
+        self.status_var.set("Reproducción en pausa · Espacio para continuar")
+
     def stop_play(self):
+        if self._time_editing:
+            self._cancel_time_edit()
+        self._halt_transport()
+        self._position_playhead(0)
+        if hasattr(self, 'canvas'):
+            self._scroll_x('moveto', 0)
+        self.status_var.set("Reproducción detenida")
+
+    def _halt_transport(self):
+        """Cancel producer before touching its shared state or playing again."""
         job = getattr(self, '_play_step_job', None)
         if job is not None:
             self.after_cancel(job)
@@ -2274,7 +2483,7 @@ class Composer(tk.Tk):
         self._transport_stop.set()
         thread = self._transport_thread
         if thread and thread.is_alive() and thread is not threading.current_thread():
-            thread.join(timeout=0.5)
+            thread.join()  # Event.wait is interruptible; no old worker can race a new one.
         self._transport_thread = None
         if self.playing:
             self.playing = False
@@ -2283,21 +2492,19 @@ class Composer(tk.Tk):
                 self.sf_audio.all_off()
                 self.active_notes = {}
             self._caption(self.play_btn, 'Reproducir', self._pixel('play'))
-            self.status_var.set("Reproducción detenida")
         self.active_notes = {}
         self.activity_peaks = {}
         if self.mixer_panel is not None:
             self.mixer_panel.clear_activity()
-        self.playhead_tick = 0
-        if hasattr(self, "playhead"):
-            self.canvas.coords(self.playhead, 0, self.head_h, 0, self.height_all)
 
     def destroy(self):
+        if getattr(self, "playing", False):
+            self._halt_transport()
         # Prevent orphaned Tk callbacks when closing with a pending playhead,
         # tooltip, first-view positioning or buffered fader update.
         if self._export_cancel is not None:
             self._export_cancel.set()
-        for name in ('_export_job', '_initial_view_job', '_initial_sash_job', '_fit_sash_job', '_toggle_sash_job', '_play_step_job', '_mix_update_job', '_redraw_job'):
+        for name in ('_export_job', '_initial_view_job', '_initial_sash_job', '_fit_sash_job', '_toggle_sash_job', '_play_step_job', '_mix_update_job', '_redraw_job', '_transport_layout_job'):
             job = getattr(self, name, None)
             if job is not None:
                 try:

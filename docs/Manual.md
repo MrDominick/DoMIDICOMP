@@ -1,4 +1,55 @@
-# DoMIDICOMP v0.22
+# DoMIDICOMP v0.24
+
+## Símbolos de notas en Mario Paint
+
+Las notas presentan 23 símbolos pixel art originales según el instrumento o
+la familia instrumental (teclados, guitarra, bajo, cuerdas, viento, percusión,
+sintetizadores, etc.). Cada símbolo conserva el color de su pista y su cola
+de duración. Las pistas con una familia compartida usan el mismo dibujo,
+pero mantienen su color individual. El botón de color en la cabecera del
+mixer muestra el símbolo correspondiente. Sigue siendo un botón de color.
+
+Los dibujos usan 9 × 9 píxeles y se duplican a 18 × 18 mediante escalado
+entero de vecino más próximo cuando caben en la cuadrícula. Con divisiones
+densas o zoom bajo usan el original de 9 × 9. El modo Piano Roll sigue
+representando notas con bloques. Al cambiar de instrumento, aplicar una SF2
+o volver a GM, los símbolos se actualizan automáticamente. Para bancos SF2
+personalizados con nombres no reconocibles se usa una aproximación basada
+en la numeración GM o en el instrumento original; no se analiza el audio.
+
+## Recomendación de instrumentos SoundFont
+
+Al abrir el selector de una SF2 nueva se preselecciona el preset recomendado.
+La línea Sugerencia muestra por qué se eligió. Usa el nombre del preset
+anterior, equivalencias de nombres (español/inglés), banco y programa y
+familias similares. Si reabres la misma SF2 se conserva la posición del
+preset actual. Los kits de percusión se distinguen de los presets melódicos.
+Cuando no hay una coincidencia fiable, el selector lo avisa.
+
+Ejemplo: una pista GM de clarinete (programa 071) conserva ese sonido si el
+nuevo banco tiene un clarinete en un número diferente. Si solo existe un
+oboe u otro viento relacionado, se puede recomendar ese instrumento. Para
+un archivo GM compatible se conserva el programa exacto. Los 128 programas
+de la SF2 GM incluida están comprobados.
+
+La recomendación se basa en los metadatos de los presets, no garantiza
+similitud acústica de una SF2 arbitraria. Elige otro preset si lo prefieres,
+pulsa Aplicar para confirmar o Cancelar para conservar la asignación.
+El programa GM original de la pista no se sobrescribe, por lo que la
+exportación MIDI y la opción de volver a GM mantienen su comportamiento.
+
+
+## Reproducción, pausa y posición
+
+- Pulsa **Reproducir** o Espacio para escuchar desde la posición del cursor. Pulsa **Pausar** o Espacio para mantener la posición y la ventana del editor. Reanuda con Reproducir. Una nota sostenida que atraviesa la posición se vuelve a activar y termina en su instante original (no se conserva la fase de la envolvente del sintetizador).
+- **Detener** (o Esc fuera del campo de tiempo) para la reproducción, pone el contador a cero y desplaza el editor al inicio.
+- En **TIEMPO**, el campo superior muestra la posición actual y la línea inferior la duración real de la composición. Esta duración incluye las notas de eco MIDI y no incluye la cola de reverberación/liberación del sintetizador ni los compases vacíos de reserva.
+- Escribe una posición en el campo superior y pulsa Intro. Por ejemplo, `01:23.50`, `83.5` o `0:01:23.50`; también se admite coma decimal. Esc cancela la edición del tiempo. Se puede navegar por el área de edición vacía sin añadir notas, hasta el límite de la cuadrícula.
+- Haz clic en la regla de compases o selecciona una nota para mover el cursor. Al navegar por la regla o por el campo de tiempo durante la reproducción, esta continúa desde el nuevo momento si hay notas por reproducir.
+- Al llegar al final, el cursor permanece allí. Reproducir desde el final exacto comienza de nuevo; si has navegado más allá de la composición, primero selecciona una posición válida.
+- El contador se actualiza al cambiar el BPM o las notas. Al editar el BPM durante la reproducción, esta se reanuda en el mismo tick con el tempo nuevo. El proyecto conserva el modelo de tempo único de las versiones anteriores.
+- El deslizador **Zoom** regula la escala horizontal de ambos modos de edición. En ventanas estrechas sus elementos conservan tamaños enteros de píxel y se ajustan para reservar espacio al editor.
+
 
 ## Reconocer los instrumentos de un MIDI
 
@@ -36,7 +87,7 @@ El audio respeta volumen, panorama, reverb, eco, Mute y Solo. Incluye tres segun
 
 ## Resolución y escala de Windows
 
-DoMIDICOMP v0.22 solicita un contexto DPI por monitor antes de crear la ventana en Windows 10/11. Su interfaz usa los píxeles reales disponibles y fija la conversión de texto de Tk a los 96 ppp del diseño. En Full HD a 125 %, los iconos pixel art, la cuadrícula y las pistas del mixer conservan sus tamaños del diseño al 100 %. La barra de transporte usa los iconos de sol y luna de 48 píxeles en Full HD. En ventanas de al menos 2400 × 1300 píxeles, esos sprites pueden ampliarse al doble exacto. Los diálogos del sistema y la barra de título siguen la configuración de Windows.
+DoMIDICOMP v0.24 solicita un contexto DPI por monitor antes de crear la ventana en Windows 10/11. Su interfaz usa los píxeles reales disponibles y fija la conversión de texto de Tk a los 96 ppp del diseño. En Full HD a 125 %, los iconos pixel art, la cuadrícula y las pistas del mixer conservan sus tamaños del diseño al 100 %. La barra de transporte usa los iconos de sol y luna de 48 píxeles en Full HD. En ventanas de al menos 2400 × 1300 píxeles, esos sprites pueden ampliarse al doble exacto. Los diálogos del sistema y la barra de título siguen la configuración de Windows.
 
 Maximiza para aprovechar el espacio de composición. El mixer mantiene su altura inicial de hasta 330 píxeles, ajustable por su separador. Ctrl+M oculta o muestra el mixer y Ctrl+0 recalcula la ventana según el área de trabajo disponible. Al cambiar la escala de Windows con el programa abierto, reinicia DoMIDICOMP si fuera necesario. Evita la anulación de escala PPP en las propiedades de compatibilidad del ejecutable. En sistemas Windows antiguos se utiliza el modo de DPI disponible más cercano al diseño.
 

@@ -171,7 +171,7 @@ class PresetTests(unittest.TestCase):
     def test_bundled_captions_cover_each_family(self):
         data = load_captions()
         for name, family in [('Nuevo proyecto', 'Qager'), ('PISTAS', 'Qaroxe'),
-                             ('Piano Roll', 'Tiny Islanders'), ('v0.22', "Wayfarer's Toy Box")]:
+                             ('Piano Roll', 'Tiny Islanders'), ('v0.24', "Wayfarer's Toy Box")]:
             self.assertEqual(data[name]['family'], family)
             self.assertGreater(data[name]['width'], 15)
             self.assertTrue(any(int(row, 16) for row in data[name]['rows']))

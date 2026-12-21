@@ -62,8 +62,11 @@ class VisualRefinementGuiTests(unittest.TestCase):
     def test_reference_editor_icons_are_loaded_and_visible(self):
         self.assertIn("simple", self.root._ui_icon_refs)
         self.assertIn("roll", self.root._ui_icon_refs)
-        self.assertEqual(self.root._ui_icon_refs["simple"].width(), 64)
-        self.assertEqual(self.root._ui_icon_refs["roll"].height(), 64)
+        # On narrow windows the transport uses the exact original 32 px
+        # sprites to make room for the clock and zoom; otherwise exact 2x.
+        size = 32 if self.root._transport_dense else 64
+        self.assertEqual(self.root._ui_icon_refs["simple"].width(), size)
+        self.assertEqual(self.root._ui_icon_refs["roll"].height(), size)
         self.assertTrue(self.root.mode_buttons[0].cget("image"))
         self.assertTrue(self.root.mode_buttons[1].cget("image"))
 

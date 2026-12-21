@@ -81,20 +81,95 @@ def read_presets(path: str | Path) -> list[SFPreset]:
         raise ValueError("No se encontró una lista de presets válida en la SoundFont.")
 
 
-def suggested_preset(track, presets):
-    """Offer the saved sound, then the MIDI program, then a compatible family."""
+@dataclass(frozen=True)
+class PresetSuggestion:
+    preset: SFPreset
+    reason: str
+
+
+def suggest_preset(track, presets, source_path=None):
+    """Recommend by sound identity, then compatible instrument family.
+
+    A new custom SoundFont may assign completely different program numbers.
+    Named timbres outrank numeric hints from a different file; reopening the
+    same file preserves the selected slot. Percussion banks are kept separate.
+    """
+    from instruments import normalized
+    from sound_identity import sound_name_program, track_sound_program, instrument_group, related_group
     if not presets:
         raise ValueError("No hay instrumentos utilizables en esta SoundFont.")
-    drums = track.program == -1
-    bank, program = (128, track.drum_kit) if drums else (0, track.program)
-    options = []
-    if track.soundfont_path:
-        options.append((track.sf2_bank, track.sf2_preset))
-    if track.midi_bank and not drums:
-        options.extend((b, program) for b in (track.midi_bank, track.midi_bank >> 7) if b and b != 128)
-    options.append((bank, program))
-    for coordinates in options:
-        for preset in presets:
-            if (preset.bank, preset.program) == coordinates:
-                return preset
-    return next((p for p in presets if p.bank == bank), presets[0])
+    current_sf = bool(track.soundfont_path)
+    drum = track.sf2_bank == 128 if current_sf else track.program == -1
+    program = track_sound_program(track)
+    # A previous custom melodic bank has no guarantee of GM numbering.
+    if program is None or (program == -1 and not drum):
+        program = track.program if track.program != -1 else None
+    coords = []
+    if current_sf:
+        coords.append((track.sf2_bank, track.sf2_preset))
+        if source_path is not None and Path(source_path).resolve() == Path(track.soundfont_path).resolve():
+            for preset in presets:
+                if (preset.bank, preset.program) == coords[0]:
+                    return PresetSuggestion(preset, "Preset actual")
+    if drum:
+        coords.append((128, track.drum_kit))
+    elif program is not None:
+        if track.midi_bank and not current_sf:
+            coords.extend((b, program) for b in (track.midi_bank, track.midi_bank >> 7)
+                          if b and b != 128)
+        coords.append((0, program))
+    preferred_name = normalized(track.sf2_name) if current_sf else ''
+    relevant = [p for p in presets if (p.bank == 128) == drum]
+    pool = relevant or list(presets)
+
+    def coordinates(p):
+        key = (p.bank, p.program)
+        return coords.index(key) if key in coords else len(coords)+1
+
+    def score(p):
+        matching_type = (p.bank == 128) == drum
+        pos = coordinates(p)
+        hint = pos <= len(coords)
+        name = normalized(p.name)
+        named = sound_name_program(p.name)
+        if not matching_type:
+            return 9, "Sin coincidencia de tipo; revisa el preset"
+        if preferred_name and name == preferred_name:
+            return 0, "Mismo nombre de preset"
+        if drum:
+            if hint:
+                return 1, "Mismo número de kit"
+            if p.program == 0:
+                return 3, "Kit de percusión estándar"
+            return 4, "Kit de percusión alternativo"
+        if program is not None:
+            if named == program:
+                return 1, "Coincidencia de instrumento por nombre"
+            if hint and (named is None or instrument_group(named) == instrument_group(program)):
+                return 2, "Coincidencia por banco y programa"
+            if named is not None and named != -1:
+                if instrument_group(named) == instrument_group(program):
+                    return 3, "Instrumento de la misma familia"
+                if related_group(named) == related_group(program):
+                    return 4, "Instrumento de una familia relacionada"
+            if named is None and p.bank == 0:
+                if instrument_group(p.program) == instrument_group(program):
+                    return 5, "Familia probable por número GM"
+                if related_group(p.program) == related_group(program):
+                    return 6, "Familia relacionada probable por número GM"
+        return 8, "Sin coincidencia fiable; revisa el preset"
+
+    def sort_key(p):
+        tier, _ = score(p)
+        distance = abs(p.program - program) if program is not None and program >= 0 and tier < 8 else 0
+        # Explicit slots retain precedence if the instrument identity agrees.
+        return (tier, coordinates(p), p.bank != (128 if drum else 0),
+                distance, p.bank, p.program, p.name.casefold())
+
+    chosen = min(pool, key=sort_key)
+    return PresetSuggestion(chosen, score(chosen)[1])
+
+
+def suggested_preset(track, presets, source_path=None):
+    """Compatibility API: return just the recommended instrument."""
+    return suggest_preset(track, presets, source_path).preset

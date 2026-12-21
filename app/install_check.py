@@ -57,11 +57,36 @@ def check_interface(composer_class=None):
             title = root.mixer_panel._strip_titles[track.id][1]
             if title.cget('fg') != strip_palette(track.color, theme)['head_text']:
                 raise RuntimeError(f'Color incorrecto en la cabecera del mixer ({theme}).')
+        # Exercise the new clock at startup without requiring a MIDI device.
+        from midi_core import Note, PPQ
+        root.track().notes = [Note(1, 0, PPQ * 4, 60)]
+        root._sync_from_project()
+        if root.duration_var.get() != '/ 00:02.00':
+            raise RuntimeError('El contador de duración no se actualizó.')
+        if not root.canvas.find_withtag('symbol:piano'):
+            raise RuntimeError('No se pudo dibujar el símbolo del piano.')
+        from sf2_reader import SFPreset, suggested_preset
+        from midi_core import Track
+        test_presets = [SFPreset(0, 71, 'Acoustic Piano'),
+                        SFPreset(3, 5, 'Concert Clarinet')]
+        if suggested_preset(Track(1,'Clarinete',program=71),test_presets) != test_presets[1]:
+            raise RuntimeError('La recomendación de SoundFont no identifica el instrumento.')
+
+        root._begin_time_edit()
+        root.time_var.set('00:01.00')
+        root._finish_time_edit()
+        if root.playhead_tick != PPQ * 2:
+            raise RuntimeError('No se pudo navegar por el campo de tiempo.')
+        root.stop_play()
+        if root.time_var.get() != '00:00.00':
+            raise RuntimeError('Detener no reinició el contador.')
+        root.track().notes = []
+        root._sync_from_project()
         if errors:
             raise RuntimeError(f'Error al iniciar el mixer: {errors[0]}') from errors[0]
         captions = CaptionRenderer(root, {})
         label = tk.Label(root)
-        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.22'):
+        for text in ('Nuevo proyecto', 'PISTAS', 'Piano Roll', 'v0.24'):
             captions.apply(label, text)
             if not label.cget('image'):
                 raise RuntimeError(f'Falta el rótulo integrado «{text}».')

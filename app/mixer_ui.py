@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import ttk, font as tkfont
 from instruments import instrument_name, instrument_detail
 from instrument_picker import fit_text
+from note_symbols import make_sprite, symbol_for_track, sprite_edge
 from visual_theme import ColorSlider, LIGHT, DARK, apply_widget_tree, shade, strip_palette, ToolTip, ActivityMeter, PixelButton
 
 NAV = '#1a2b45'
@@ -254,6 +255,7 @@ class MixerPanel(tk.Frame):
             if state['meta'].cget('text') != meta:
                 state['meta'].configure(text=meta)
             self._refresh_instrument(t)
+            self._refresh_note_symbol(t, self.app.theme_name)
             if state['model_name'] != t.name:
                 state['name'].set(t.name)
                 state['model_name'] = t.name
@@ -384,7 +386,7 @@ class MixerPanel(tk.Frame):
         title.place(x=0,y=0,width=200,height=18)
         color_btn = button(title, '', lambda id=tid:self.app.choose_track_color(id), 3, 2, 12, 14, 'dot')
         color_btn._color_picker = True
-        ToolTip(color_btn,'Cambiar el color de esta pista y sus notas')
+        ToolTip(color_btn,'Símbolo de las notas · Cambiar el color de la pista')
         title_btn = button(title, f'{ix+1:02d}', lambda id=tid:self.focus_track(id), 15, 0, 23, 18, 'head_button')
         title_btn.configure(anchor='w')
         ToolTip(title_btn,'Seleccionar esta pista')
@@ -513,12 +515,19 @@ class MixerPanel(tk.Frame):
                     if role=='volume_box':w.configure(highlightbackground=pal['line'],highlightcolor=pal['line'])
             for child in w.winfo_children():recolor(child,is_head)
         recolor(base)
-        # Pixel circle: integer scanlines, no vector smoothing or font glyph.
-        dot = tk.PhotoImage(master=base,width=10,height=10)
-        for y,w in enumerate((4,6,8,10,10,10,10,8,6,4)):
-            x=(10-w)//2;dot.put(pal['border'],to=(x,y,x+w,y+1))
-        state['dot_image']=dot
-        state['dot'].configure(image=dot)
+        self._refresh_note_symbol(t, theme)
+
+    def _refresh_note_symbol(self, track, theme):
+        state = self._strip_state[track.id]
+        symbol = symbol_for_track(track)
+        key = (symbol, track.color, theme)
+        if state.get('note_symbol') == key:
+            return
+        edge = sprite_edge(track.color, theme)
+        image = make_sprite(self._strip_bases[track.id], symbol, track.color, edge)
+        state['note_symbol'] = key
+        state['dot_image'] = image
+        state['dot'].configure(image=image)
 
     def update_activity(self,peaks,active,now):
         # Display estimated MIDI activity only; no claim of audio metering.

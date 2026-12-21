@@ -31,24 +31,42 @@ def echo_notes(track, note):
     return echoes
 
 
-def schedule(project):
-    """Return (MIDI event tuples, last_note_tick) for current project.
+def _note_spans(track, note):
+    yield note.start, note.length, note.velocity
+    yield from echo_notes(track, note)
 
-    Priorities: initial program -> note-off -> note-on.
-    Track ids keep independent routing, even if instruments have same program.
+
+def duration_ticks(project):
+    """Last musical note-off, including rhythmic echoes but not synth release."""
+    last = 0
+    for t in project.tracks:
+        last = max(last, max((n.start + n.length for n in t.notes), default=0))
+        if t.delay_division != "Off" and t.delay_mix > 0:
+            last = max(last, max((start + length for n in t.notes
+                                  for start, length, _ in echo_notes(t, n)), default=0))
+    return last
+
+
+def schedule(project, start_tick=0):
+    """Absolute MIDI events from a cursor, and the full composition duration.
+
+    Program changes precede notes at the cursor. Sustained notes/echoes that
+    cross it are retriggered with their original remaining length. Earlier
+    notes that have ended are skipped.
     """
+    start_tick = max(0, int(start_tick))
     events, last = [], 0
     for t in project.tracks:
         if not t.notes:
-            continue  # imported conductor/empty track must not change another channel
+            continue
         program = t.drum_kit if t.program == -1 else t.program
-        events.append((0, 0, t.id, 'program', program, 0))
+        events.append((start_tick, 0, t.id, 'program', program, 0))
         for n in t.notes:
-            events.append((n.start, 2, t.id, 'on', n.pitch, n.velocity))
-            events.append((n.start + n.length, 1, t.id, 'off', n.pitch, 0))
-            last = max(last, n.start + n.length)
-            for start, length, velocity in echo_notes(t, n):
-                events.append((start, 2, t.id, 'on', n.pitch, velocity))
-                events.append((start + length, 1, t.id, 'off', n.pitch, 0))
-                last = max(last, start + length)
+            for start, length, velocity in _note_spans(t, n):
+                end = start + length
+                last = max(last, end)
+                if end <= start_tick:
+                    continue
+                events.append((max(start, start_tick), 2, t.id, 'on', n.pitch, velocity))
+                events.append((end, 1, t.id, 'off', n.pitch, 0))
     return sorted(events), last

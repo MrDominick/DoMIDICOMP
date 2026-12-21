@@ -1,6 +1,6 @@
-DoMIDICOMP v0.22 — Offline & Portable Edition (Windows x64)
+DoMIDICOMP v0.24 — Offline & Portable Edition (Windows x64)
 
-INSTALADOR: abre DoMIDICOMP_v0.22_Setup_x64.exe, elige carpeta y accesos directos.
+INSTALADOR: abre DoMIDICOMP_v0.24_Setup_x64.exe, elige carpeta y accesos directos.
 PORTABLE: extrae todo el ZIP a una carpeta escribible y abre DoMIDICOMP.exe.
 No se requiere Internet, Python, FFmpeg instalado en el sistema ni compilación.
 No separes DoMIDICOMP.exe de las carpetas recursos/ y runtime/.
@@ -23,3 +23,12 @@ El selector de tema muestra el tema activo sin cambiar sus dimensiones.
 En Full HD al 125%, la interfaz conserva sus tamaños en píxeles de diseño.
 Maximiza para disponer de más editor; Ctrl+M oculta/muestra el mixer. Si
 cambias el DPI con la aplicación abierta, reiníciala si fuera necesario.
+
+REPRODUCCIÓN: Espacio alterna Reproducir/Pausar sin devolver el cursor al
+inicio. Detener lo reinicia. TIEMPO muestra posición y duración; escribe
+MM:SS.cc o segundos y pulsa Intro para navegar. El control Zoom es horizontal.
+
+En Mario Paint los símbolos de las notas reflejan la familia instrumental
+y el color de cada pista. Al cargar una SF2 se recomienda automáticamente el
+preset más compatible según su nombre, banco y programa; pulsa Aplicar para
+aceptar o elige otro. Las SF2 personalizadas pueden no tener una equivalencia.

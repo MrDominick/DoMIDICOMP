@@ -400,24 +400,24 @@
       "1e0078799e787e003c00fc03c0f"
     ]
   },
-  "v0.22": {
+  "v0.24": {
     "family": "Wayfarer's Toy Box",
     "width": 68,
     "rows": [
-      "ff000ff00ff0",
-      "ff000ff00ff0",
-      "3c3c03c3c3c3c",
-      "3c3c03c3c3c3c",
-      "f0f0f03c0003c003c",
-      "f0f0f03c0003c003c",
-      "f03cf03c000f000f0",
-      "f03cf03c000f000f0",
-      "f03cf03c003c003c0",
-      "f03cf03c003c003c0",
-      "3cf0f0f0f0f0f0f0f",
-      "3cf0f0f0f0f0f0f0f",
-      "fc03fc0f3ffc3ffc",
-      "fc03fc0f3ffc3ffc"
+      "ff000ff000f0",
+      "ff000ff000f0",
+      "3c3c03c3c03fc",
+      "3c3c03c3c03fc",
+      "f0f0f03c0003c0f3c",
+      "f0f0f03c0003c0f3c",
+      "f03cf03c000f03c3c",
+      "f03cf03c000f03c3c",
+      "f03cf03c003c00fff",
+      "f03cf03c003c00fff",
+      "3cf0f0f0f0f0f003c",
+      "3cf0f0f0f0f0f003c",
+      "fc03fc0f3ffc00f0",
+      "fc03fc0f3ffc00f0"
     ]
   }
 }

@@ -22,7 +22,7 @@ def fit_text(font, text, pixels):
 
 
 class InstrumentPicker(tk.Toplevel):
-    def __init__(self, parent, track, source, presets, suggested, gm=False):
+    def __init__(self, parent, track, source, presets, suggested, gm=False, recommendation=None):
         super().__init__(parent)
         self.withdraw()
         self.transient(parent)
@@ -52,6 +52,13 @@ class InstrumentPicker(tk.Toplevel):
 
         content = tk.Frame(self, bg=bg)
         content.pack(fill='both', expand=True, padx=16, pady=14)
+        if recommendation:
+            recommendation_text = f'Sugerencia: {suggested.name} · {recommendation}'
+            tip = tk.Label(content, text=recommendation_text, fg=p['text'],
+                           bg=p['selected'], anchor='w', justify='left',
+                           wraplength=450, padx=8, pady=5, font=('Segoe UI', -12))
+            tip.pack(fill='x', pady=(0, 8))
+            ToolTip(tip, 'Preset preseleccionado. Puedes elegir otro antes de aplicar.')
         filters = tk.Frame(content, bg=bg)
         filters.pack(fill='x', pady=(0, 10))
         self.query = tk.StringVar(self)
@@ -208,7 +215,7 @@ class InstrumentPicker(tk.Toplevel):
             self.destroy()
 
 
-def pick_instrument(parent, track, source, presets, suggested, gm=False):
-    dialog = InstrumentPicker(parent, track, source, presets, suggested, gm)
+def pick_instrument(parent, track, source, presets, suggested, gm=False, recommendation=None):
+    dialog = InstrumentPicker(parent, track, source, presets, suggested, gm, recommendation)
     parent.wait_window(dialog)
     return dialog.result
