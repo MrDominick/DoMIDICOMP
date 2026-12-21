@@ -1,4 +1,4 @@
-name: DoMIDICOMP 0.22 - Windows offline release
+name: DoMIDICOMP 0.24 - Windows offline release
 on:
   workflow_dispatch:
 permissions:
@@ -41,14 +41,14 @@ jobs:
       - name: Publish offline installer and portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: DoMIDICOMP-v0.22-Windows-x64
+          name: DoMIDICOMP-v0.24-Windows-x64
           path: release/*
           if-no-files-found: error
       - name: Publish build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DoMIDICOMP-v0.22-diagnostics
+          name: DoMIDICOMP-v0.24-diagnostics
           path: |
             .build/check-*.json
             .build/setup-test.log
